@@ -4,9 +4,11 @@
   "description": "Afterstill, a walkable collection of human stories on Cloudflare Workers.",
   "scripts": {
     "test": "node test.mjs",
-    "dev": "wrangler dev --port 8787",
+    "dev": "npm run build && wrangler dev --port 8791",
     "setup": "wrangler d1 execute DB --local --file=schema.sql",
-    "deploy": "wrangler d1 execute DB --remote --file=schema.sql && wrangler deploy"
+    "deploy": "npm run build && wrangler deploy",
+    "ui": "vite",
+    "build": "vite build"
   },
   "repository": {
     "type": "git",
@@ -19,10 +21,19 @@
   "devDependencies": {
     "@fontsource-variable/dm-sans": "^5.3.1",
     "@fontsource/instrument-serif": "^5.3.1",
+    "@vitejs/plugin-react": "^5.2.0",
     "playwright": "^1.66.1",
+    "prettier": "^3.10.3",
     "sharp": "^0.35.6",
+    "vite": "^7.3.8",
     "wrangler": "^4.177.0"
   },
   "private": true,
-  "type": "module"
+  "type": "module",
+  "dependencies": {
+    "@react-three/fiber": "^9.8.2",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "three": "^0.188.0"
+  }
 }

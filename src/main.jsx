@@ -1,0 +1,459 @@
+import { createRoot } from 'react-dom/client'
+import { useEffect, useRef, useState, lazy, Suspense } from 'react'
+import { api, samples, original, publish } from './data'
+import './style.css'
+const Museum = lazy(() => import('./Museum'))
+
+function Landing({ open, enter, items, inside }) {
+  function move(e) {
+    if (
+      inside ||
+      e.pointerType !== 'mouse' ||
+      matchMedia('(prefers-reduced-motion: reduce)').matches
+    )
+      return
+    e.currentTarget.style.setProperty(
+      '--dx',
+      (e.clientX / innerWidth - 0.5) * 9 + 'px',
+    )
+    e.currentTarget.style.setProperty(
+      '--dy',
+      (e.clientY / innerHeight - 0.5) * 10 + 'px',
+    )
+  }
+  return (
+    <main id="landing" inert={inside} onPointerMove={move}>
+      <div id="prints">
+        {samples.map((item, i) => (
+          <button
+            key={item.id}
+            className="print"
+            style={{ '--delay': -i * 1.7 + 's', '--d': (i % 3) + 1 }}
+            onClick={() => open(item)}
+          >
+            <img src={i + '-260.webp'} alt={item.title} />
+          </button>
+        ))}
+      </div>
+      <section className="hero">
+        <div className="kicker">
+          <i></i>A museum of human stories<i></i>
+        </div>
+        <h1>Afterstill</h1>
+        <p>Every ordinary person has an extraordinary story.</p>
+        <button id="enter" onClick={enter} className="primary">
+          Enter the museum{' '}
+          <svg viewBox="0 0 24 24">
+            <path d="M3 12h17m-7-7 7 7-7 7" />
+          </svg>
+        </button>
+      </section>
+      <footer>
+        <div>
+          <a
+            href="https://github.com/Tharunkunamalla"
+            target="_blank"
+            rel="noopener"
+          >
+            <svg
+              viewBox="0 0 24 24"
+              fill="currentColor"
+              style={{ stroke: 'none', fill: 'currentColor' }}
+            >
+              <path d="M12 .8a11.5 11.5 0 0 0-3.64 22.4c.58.1.79-.25.79-.56v-2.16c-3.2.7-3.87-1.36-3.87-1.36-.53-1.33-1.28-1.68-1.28-1.68-1.04-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.75 2.7 1.25 3.36.95.11-.74.41-1.25.74-1.54-2.55-.29-5.23-1.27-5.23-5.68 0-1.26.45-2.28 1.18-3.09-.12-.29-.51-1.46.11-3.05 0 0 .97-.31 3.16 1.18a11 11 0 0 1 5.76 0c2.19-1.49 3.15-1.18 3.15-1.18.63 1.59.24 2.76.12 3.05a4.45 4.45 0 0 1 1.18 3.09c0 4.42-2.69 5.39-5.25 5.67.42.36.78 1.06.78 2.13v3.18c0 .31.21.67.79.56A11.5 11.5 0 0 0 12 .8Z" />
+            </svg>
+            GitHub
+          </a>
+          <a
+            href="https://buymeacoffee.com/tharun_0509"
+            target="_blank"
+            rel="noopener"
+          >
+            <svg viewBox="0 0 24 24">
+              <path d="M3 9h14v7a5 5 0 0 1-5 5H8a5 5 0 0 1-5-5zM17 10h2a3 3 0 0 1 0 6h-2M6 3v2m4-2v2m4-2v2" />
+            </svg>
+            Buy me a coffee
+          </a>
+        </div>
+        <button
+          id="random"
+          onClick={() => open(items[Math.floor(Math.random() * items.length)])}
+        >
+          <svg viewBox="0 0 24 24">
+            <path d="M3 6h3c5 0 7 12 12 12h3m-3-3 3 3-3 3M3 18h3q2 0 4-3m4-6q2-3 4-3h3m-3-3 3 3-3 3" />
+          </svg>
+          Random story
+        </button>
+      </footer>
+    </main>
+  )
+}
+
+function Form({ save, children, label, ...props }) {
+  const [status, setStatus] = useState('')
+  const [busy, setBusy] = useState(false)
+  async function submit(e) {
+    e.preventDefault()
+    setBusy(true)
+    setStatus('Saving…')
+    try {
+      await save(new FormData(e.target))
+      e.target.reset()
+      setStatus('')
+    } catch (error) {
+      setStatus(error.message)
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <form {...props} onSubmit={submit}>
+      {children}
+      <output>{status}</output>
+      <button disabled={busy} className="primary">
+        {label}
+      </button>
+    </form>
+  )
+}
+function Share({ onPublish }) {
+  const [photo, setPhoto] = useState(false)
+  return (
+    <Form
+      className="panel"
+      label="Publish story →"
+      save={async (data) => onPublish(await publish(data))}
+    >
+      <h2>Share a story</h2>
+      <label>
+        Exhibition room
+        <select
+          name="kind"
+          onChange={(e) => setPhoto(e.target.value === 'Photograph')}
+        >
+          <option>Memory</option>
+          <option>Confession</option>
+          <option>Photograph</option>
+          <option>Unfinished dream</option>
+        </select>
+      </label>
+      <label>
+        Title
+        <input
+          name="title"
+          required
+          maxLength="70"
+          placeholder="Give your moment a name"
+        />
+      </label>
+      <label>
+        Your story
+        <textarea
+          name="story"
+          required
+          maxLength="3000"
+          rows="4"
+          placeholder="What do you want someone to remember?"
+        ></textarea>
+      </label>
+      <label>
+        Photo · JPEG, PNG or WebP up to 8 MB
+        <input
+          name="photo"
+          required={photo}
+          type="file"
+          accept="image/jpeg,image/png,image/webp"
+        />
+      </label>
+      <details>
+        <summary>Add a name and socials</summary>
+        <label>
+          Display name
+          <input name="author" placeholder="Anonymous" maxLength="32" />
+        </label>
+        <div className="accounts">
+          <label>
+            X<input name="X" placeholder="@handle" maxLength="32" />
+          </label>
+          <label>
+            Instagram
+            <input name="Instagram" placeholder="@handle" maxLength="32" />
+          </label>
+          <label>
+            Discord
+            <input name="Discord" placeholder="username" maxLength="32" />
+          </label>
+        </div>
+      </details>
+      <p>
+        Public and anonymous by default. Socials appear only with a name.
+        Original files may include location data. Remove sensitive details
+        before sharing.
+      </p>
+    </Form>
+  )
+}
+function Comments({ id }) {
+  const [rows, setRows] = useState([])
+  const [state, setState] = useState('Loading…')
+  const path = 'comments/' + id
+  const version = useRef(0)
+  async function fetchRows(before) {
+    const v = ++version.current
+    setState('Loading…')
+    try {
+      const next = await api(path + (before ? '?before=' + before : ''))
+      if (v !== version.current) return
+      setRows((prev) => (before ? [...prev, ...next] : next))
+      setState(next.length === 30 ? 'Earlier comments' : '')
+    } catch {
+      if (v === version.current) setState('Retry loading comments')
+    }
+  }
+  useEffect(() => {
+    fetchRows()
+  }, [id])
+  const list = useRef()
+  return (
+    <>
+      <h3>Comments</h3>
+      <Form
+        id="discussion"
+        label="Post comment"
+        save={async (data) => {
+          await api(path, data)
+          await fetchRows()
+          requestAnimationFrame(() =>
+            list.current?.scrollIntoView({ block: 'nearest' }),
+          )
+        }}
+      >
+        <input
+          name="author"
+          maxLength={32}
+          aria-label="Comment display name"
+          placeholder="Name (optional)"
+        />
+        <textarea
+          aria-label="Comment"
+          name="body"
+          maxLength={500}
+          required
+          rows={2}
+          placeholder="Leave a kind thought…"
+        />
+      </Form>
+      <div ref={list}>
+        {rows.map((row) => (
+          <article key={row.id}>
+            <strong>{row.author}</strong>
+            <small> · {new Date(row.created).toLocaleDateString()}</small>
+            <p>{row.body}</p>
+          </article>
+        ))}
+        {!state && !rows.length && 'Be the first to comment.'}
+      </div>
+      {state && (
+        <button
+          disabled={state === 'Loading…'}
+          onClick={() => fetchRows(rows.at(-1)?.id)}
+        >
+          {state}
+        </button>
+      )}
+    </>
+  )
+}
+function Story({ item }) {
+  const [zoom, setZoom] = useState(false)
+  return (
+    <>
+      {item.preview && (
+        <img
+          className={zoom ? 'full zoom' : 'full'}
+          onClick={() => setZoom(!zoom)}
+          src={original(item)}
+          alt={item.title}
+        />
+      )}
+      <section className="panel">
+        <small>
+          {item.kind}
+          {item.sample ? ' · Sample fiction' : ''}
+        </small>
+        <h2>{item.title}</h2>
+        <div className="links">
+          <strong>{item.author}</strong>
+          {Object.entries(JSON.parse(item.socials || '{}')).map(
+            ([site, handle]) =>
+              site === 'Discord' ? (
+                <span key={site}>Discord @{handle}</span>
+              ) : (
+                <a
+                  key={site}
+                  href={
+                    (site === 'X'
+                      ? 'https://x.com/'
+                      : 'https://instagram.com/') + encodeURIComponent(handle)
+                  }
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  {site} @{handle} ↗
+                </a>
+              ),
+          )}
+        </div>
+        <p>{item.story}</p>
+        <Comments id={item.id} />
+      </section>
+    </>
+  )
+}
+function Modal({ value, close, onPublish }) {
+  const ref = useRef()
+  useEffect(() => {
+    ref.current.showModal()
+  }, [])
+  return (
+    <dialog
+      ref={ref}
+      className={value.preview ? 'view' : ''}
+      onCancel={close}
+      onClick={(e) => {
+        if (e.target === ref.current) close()
+      }}
+    >
+      <button id="close" onClick={close} aria-label="Close">
+        ×
+      </button>
+      <div id="content">
+        {value === 'about' ? (
+          <div className="panel">
+            <img width="46" src="icon.svg" alt="" />
+            <h2>About Afterstill</h2>
+            <p>
+              What would you put in a frame if you could keep just one moment?
+            </p>
+            <p>
+              Afterstill is a digital museum of everyday lives. Walk with WASD,
+              then click the floor to capture the mouse and look around. Press
+              Escape to release it. On touchscreens use the joystick and drag to
+              look. Approach a frame and click it to read its story and leave a
+              comment.
+            </p>
+            <p>
+              Share a memory without a name, or sign it and add your socials.
+              Names are self-chosen. The six opening exhibits marked “Sample”
+              are fictional stories with generated photographs.
+            </p>
+            <a
+              href="https://github.com/Tharunkunamalla/Human-Museum"
+              target="_blank"
+              rel="noopener"
+            >
+              Project on GitHub ↗
+            </a>
+          </div>
+        ) : value === 'share' ? (
+          <Share onPublish={onPublish} />
+        ) : (
+          <Story item={value} />
+        )}
+      </div>
+    </dialog>
+  )
+}
+function App() {
+  const [visit, setVisit] = useState(null)
+  const [items, setItems] = useState(samples)
+  const [modal, setModal] = useState(null)
+  const [notice, notify] = useState('')
+  useEffect(() => {
+    if (!notice) return
+    const timer = setTimeout(() => notify(''), 4500)
+    return () => clearTimeout(timer)
+  }, [notice])
+  useEffect(() => {
+    async function load() {
+      const rows = []
+      for (let offset = 0; ; offset += 24) {
+        const page = await api('stories?offset=' + offset)
+        rows.push(...page)
+        if (page.length < 24) break
+      }
+      setItems((prev) => [
+        ...new Map(
+          [...prev.filter((i) => !i.sample), ...rows, ...samples].map((i) => [
+            i.id,
+            i,
+          ]),
+        ).values(),
+      ])
+    }
+    load().catch(() =>
+      notify('Showing sample stories. Reload to retry the archive.'),
+    )
+  }, [])
+  function leave() {
+    document.exitPointerLock?.()
+    setVisit(null)
+  }
+  return (
+    <div className={visit ? 'inside' : ''}>
+      <div id="sky" />
+      <header>
+        <button id="home" onClick={leave} aria-label="Afterstill home">
+          <img src="icon.svg" alt="" />
+          Afterstill
+        </button>
+        <nav>
+          <button id="about" onClick={() => setModal('about')}>
+            About
+          </button>
+          <button
+            className="glass"
+            id="share"
+            onClick={() => setModal('share')}
+          >
+            <span>＋</span> Share a story
+          </button>
+        </nav>
+      </header>
+      <Landing
+        inside={!!visit}
+        open={setModal}
+        enter={() => setVisit({})}
+        items={items}
+      />
+      {visit && (
+        <Suspense fallback={<div className="loading">Opening the museum…</div>}>
+          <Museum
+            key={visit.id}
+            items={items}
+            focus={visit.id}
+            open={setModal}
+            paused={!!modal}
+            leave={leave}
+          />
+        </Suspense>
+      )}
+      {modal && (
+        <Modal
+          value={modal}
+          close={() => setModal(null)}
+          onPublish={(item) => {
+            setItems((prev) => [item, ...prev])
+            setVisit({ id: item.id })
+            setModal(null)
+            notify('Your story is on display.')
+          }}
+        />
+      )}
+      <div id="notice" role="status">
+        {notice}
+      </div>
+    </div>
+  )
+}
+createRoot(document.getElementById('root')).render(<App />)
