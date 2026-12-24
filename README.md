@@ -1,6 +1,8 @@
 # Afterstill
 
-[Visit Afterstill](https://afterstill.tharunkunamalla7-1d0.workers.dev) · [Tharun on GitHub](https://github.com/Tharunkunamalla) · [Buy me a coffee](https://buymeacoffee.com/tharun_0509)
+[Visit Afterstill](https://afterstill.pages.dev/) · [Tharun on GitHub](https://github.com/Tharunkunamalla) · [Buy me a coffee](https://buymeacoffee.com/tharun_0509)
+
+The short address uses a Cloudflare Pages Function in `pages/` to forward requests to the production Worker through the MUSEUM service binding. Regular Worker deployments update both addresses. Only when changing the Pages routing itself, run `npx wrangler pages deploy --branch main` from `pages/`.
 
 A multiplayer 3D museum of memories, confessions, photographs and unfinished dreams. A central promenade opens onto exhibition walls on both sides. Each wall holds three stories. New work expands the atrium.
 
