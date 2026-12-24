@@ -518,10 +518,12 @@ export default function Museum({ items, open, leave, paused, focus }) {
             {bench && (
               <button
                 id="sit"
+                aria-keyshortcuts="F"
                 className="glass"
                 onClick={() => session.sit(bench)}
               >
-                Sit & talk · {bench.title} {locked ? '[F]' : ''}
+                <span className="sitKey"><kbd>F</kbd> to sit</span>
+                <span className="sitTap">Tap to sit</span> · {bench.title}
               </button>
             )}
             <div id="instructions">

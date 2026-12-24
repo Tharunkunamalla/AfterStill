@@ -237,12 +237,7 @@ export default function Voice({ seat, stand, onVoice }) {
       <strong>
         {seat.title} · {status || 'Take a seat'}
       </strong>
-      {!status && (
-        <p>
-          Public voice chat · Up to six visitors. Join muted. Direct connections
-          may reveal your IP to peers.
-        </p>
-      )}
+      {!status && <p>Public voice chat · Up to six visitors. Join muted.</p>}
       {error && <p role="alert">{error}</p>}
       <div>
         {!status ? (

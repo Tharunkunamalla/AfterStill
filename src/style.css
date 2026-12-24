@@ -863,6 +863,25 @@ article p {
 #sit {
   width: max-content;
 }
+#sit kbd {
+  background: #ffe1ab;
+  color: #21182d;
+  padding: 3px 8px;
+  border-radius: 6px;
+  font: inherit;
+  font-weight: 700;
+}
+.sitTap {
+  display: none;
+}
+@media (pointer: coarse) {
+  .sitKey {
+    display: none;
+  }
+  .sitTap {
+    display: inline;
+  }
+}
 .voice {
   width: min(470px, 92vw);
   padding: 22px;
