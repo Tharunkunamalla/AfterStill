@@ -337,7 +337,7 @@ export default function Museum({ items, open, leave, paused, focus }) {
                     {locked
                       ? 'Mouse to look　 Esc to release'
                       : 'Click to look around'}
-                    　 Click a frame to read
+                    {'　'}Click a frame to read
                   </span>
                   <span className="touch">
                     Drag to look · Tap a nearby frame

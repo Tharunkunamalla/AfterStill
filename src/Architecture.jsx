@@ -5,6 +5,13 @@ import { Reflector } from 'three/examples/jsm/objects/Reflector.js'
 import { original } from './data'
 import { gate } from './layout'
 
+// Bundle tiny versions of the landing photographs with the room geometry.
+const previews = import.meta.glob('./previews/*.webp', {
+  eager: true,
+  query: '?inline',
+  import: 'default',
+})
+
 function paint(w, h, draw) {
   const canvas = document.createElement('canvas')
   canvas.width = w
@@ -166,7 +173,10 @@ function Photo({ item, x, z }) {
       setNear(active)
     }
   })
-  const preview = usePhoto(item.preview, true)
+  const preview = usePhoto(
+    item.sample ? previews['./previews/' + item.preview] : item.preview,
+    true,
+  )
   const full = usePhoto(near ? original(item) : null, false)
   const loaded = full || preview
   if (!loaded) return null
