@@ -8,9 +8,10 @@ import {
 } from 'react'
 import { Canvas, useThree, useFrame } from '@react-three/fiber'
 import * as T from 'three'
-import { plan, roomAt, move } from './layout'
-import { Architecture, offset } from './Architecture'
+import { plan, roomAt, move, nearby, benches } from './layout'
+import { Architecture } from './Architecture'
 
+import Voice from './Voice'
 class Boundary extends Component {
   state = { failed: false }
   static getDerivedStateFromError() {
@@ -23,7 +24,9 @@ class Boundary extends Component {
 
 function Controller({
   rooms,
-  spawn,
+  seat,
+  onSeat,
+  onNearby,
   paused,
   stick,
   open,
@@ -31,16 +34,38 @@ function Controller({
   onAim,
   onLock,
 }) {
-  const { camera, gl, size } = useThree()
+  const { camera, gl, size, invalidate } = useThree()
   useEffect(() => {
-    camera.fov = T.MathUtils.clamp((67 * size.height) / size.width, 67, 87)
+    camera.fov = T.MathUtils.clamp((74 * size.height) / size.width, 74, 87)
     camera.updateProjectionMatrix()
   }, [camera, size])
   const keys = useRef(new Set())
   const ray = useMemo(() => new T.Raycaster(), [])
   const target = useRef(null)
   const cursor = useRef(null)
-  const current = useRef(spawn.index)
+  const current = useRef(-1)
+  const velocity = useRef(new T.Vector2())
+  const closest = useRef(null)
+  const saved = useRef(null)
+  useEffect(() => {
+    if (seat) {
+      saved.current = {
+        position: camera.position.clone(),
+        rotation: camera.rotation.clone(),
+      }
+      camera.rotation.set(0, (Math.sign(seat.x) * Math.PI) / 2, 0, 'YXZ')
+    } else if (saved.current) {
+      camera.position.copy(saved.current.position)
+      camera.rotation.copy(saved.current.rotation)
+      saved.current = null
+    }
+    velocity.current.set(0, 0)
+  }, [seat, camera])
+  function sit(b) {
+    if (!b) return
+    document.exitPointerLock?.()
+    onSeat(b)
+  }
   const motion = useRef(0)
   const screen = gl.domElement
   function look(dx, dy) {
@@ -62,31 +87,35 @@ function Controller({
       )
     }
     ray.setFromCamera(pos, camera)
-    const room = rooms[roomAt(camera.position.z, rooms.length)]
-    if (!room || camera.position.z < room.z - 3.71) return null
-    // Intersection with the face of this room's wall-mounted frames, in world space.
-    const hit = ray.ray.intersectPlane(
-      new T.Plane(new T.Vector3(0, 0, 1), 3.71 - room.z),
-      new T.Vector3(),
-    )
+    const { x, z } = camera.position
+    const bench = nearby(camera.position)
     if (
-      !hit ||
-      Math.abs(hit.y - 1.76) > 1.05 ||
-      Math.abs(Math.abs(hit.x) - offset) > 1.05
+      bench &&
+      ray.ray.intersectsBox(
+        new T.Box3(
+          new T.Vector3(bench.x - 0.39, 0, bench.z - 1.3),
+          new T.Vector3(bench.x + 0.39, 0.6, bench.z + 1.3),
+        ),
+      )
     )
-      return null
-    const item = room.works[hit.x < 0 ? 0 : 1]
-    if (!item) return null
-    const distance = Math.hypot(
-      camera.position.x - Math.sign(hit.x) * offset,
-      camera.position.z - room.z + 3.71,
-    )
-    return { item, near: distance < 3.25 }
+      return { item: bench, seat: true, near: true }
+    for (const r of rooms) {
+      if (z <= r.z + 0.33 || z > r.z + 12) continue
+      const hit = ray.ray.intersectPlane(
+        new T.Plane(new T.Vector3(0, 0, 1), -r.z - 0.33),
+        new T.Vector3(),
+      )
+      if (!hit || Math.abs(hit.y - 1.78) > 1.05) continue
+      const f = r.frames.find((f) => Math.abs(hit.x - f.x) <= 1.05)
+      if (f) return { item: f.item, near: Math.hypot(x - f.x, z - f.z) < 3.45 }
+    }
+    return null
   }
   function inspect(hit) {
     if (!hit?.near) return false
     if (document.pointerLockElement) document.exitPointerLock()
-    open(hit.item)
+    if (hit.seat) sit(hit.item)
+    else open(hit.item)
     return true
   }
   useEffect(() => {
@@ -99,7 +128,8 @@ function Controller({
     return () => document.removeEventListener('pointerlockchange', sync)
   }, [screen, onLock])
   useEffect(() => {
-    if (paused) {
+    if (paused || seat) {
+      velocity.current.set(0, 0)
       keys.current.clear()
       stick.current = [0, 0]
       return
@@ -112,6 +142,10 @@ function Controller({
     }
     function down(e) {
       if (e.repeat) return
+      if (e.code === 'KeyF') {
+        sit(nearby(camera.position))
+        return
+      }
       if (e.code === 'KeyE') {
         inspect(pick(null))
         return
@@ -170,16 +204,24 @@ function Controller({
       [screen, 'pointerleave', blur],
     ]
     handlers.forEach(([node, event, fn]) => node.addEventListener(event, fn))
+    screen.dataset.ready = 'true'
     return () => {
+      delete screen.dataset.ready
       reset()
       handlers.forEach(([node, event, fn]) =>
         node.removeEventListener(event, fn),
       )
     }
-  }, [rooms, paused, screen])
+  }, [rooms, paused, screen, seat])
   useFrame((_, delta) => {
     if (paused) return
     const dt = Math.min(0.08, delta)
+    if (seat) {
+      const goal = new T.Vector3(seat.x, 1.21, seat.z)
+      camera.position.lerp(goal, 1 - Math.exp(-10 * dt))
+      if (camera.position.distanceTo(goal) > 0.01) invalidate()
+      return
+    }
     const key = (code) => Number(keys.current.has(code))
     look((key('ArrowRight') - key('ArrowLeft')) * dt * 640, 0)
     const forward =
@@ -190,24 +232,36 @@ function Controller({
       stick.current[1]
     const sideways = key('KeyD') - key('KeyA') + stick.current[0]
     const length = Math.hypot(forward, sideways)
-    const step = (dt * (key('ShiftLeft') ? 5 : 3.15)) / Math.max(1, length)
-    const yaw = camera.rotation.y
-    const s = Math.sin(yaw),
-      c = Math.cos(yaw)
-    move(
-      camera.position,
-      step * (sideways * c - forward * s),
-      step * (-sideways * s - forward * c),
-      rooms.length,
+    const speed = (key('ShiftLeft') ? 6.2 : 3.9) / Math.max(1, length)
+    const s = Math.sin(camera.rotation.y),
+      c = Math.cos(camera.rotation.y)
+    const v = velocity.current
+    v.x = T.MathUtils.damp(
+      v.x,
+      speed * (sideways * c - forward * s),
+      length ? 10 : 15,
+      dt,
     )
-    motion.current += dt * 8
+    v.y = T.MathUtils.damp(
+      v.y,
+      speed * (-sideways * s - forward * c),
+      length ? 10 : 15,
+      dt,
+    )
+    move(camera.position, v.x * dt, v.y * dt, rooms)
+    const b = nearby(camera.position)
+    if (b !== closest.current) {
+      closest.current = b
+      onNearby(b)
+    }
+    motion.current += dt * v.length() * 2.3
     camera.position.y = T.MathUtils.damp(
       camera.position.y,
-      1.65 + (length ? 0.019 * Math.sin(motion.current) : 0),
+      1.65 + (length ? 0.011 * Math.sin(motion.current) : 0),
       12,
       dt,
     )
-    const index = roomAt(camera.position.z, rooms.length)
+    const index = roomAt(camera.position.x, camera.position.z, rooms)
     if (index !== current.current) {
       current.current = index
       onRoom(index)
@@ -254,19 +308,27 @@ function Stick({ stick }) {
   )
 }
 export default function Museum({ items, open, leave, paused, focus }) {
+  useEffect(() => {
+    if (paused) setSeat(null)
+  }, [paused])
   const rooms = useMemo(() => plan(items), [items])
-  const spawn =
-    rooms.find((r) => r.works.some((i) => i.id === focus)) || rooms[0]
-  const [index, setIndex] = useState(spawn.index)
+  const focusFrame = rooms
+    .flatMap((r) => r.frames)
+    .find((f) => f.item.id === focus)
+  const [seat, setSeat] = useState(null)
+  const [bench, setBench] = useState(null)
+  const [index, setIndex] = useState(-1)
   const [aim, setAim] = useState(null)
   const [locked, setLocked] = useState(false)
   const [list, setList] = useState(false)
   const stick = useRef([0, 0])
-  const room = rooms[index] || rooms[0]
+  const room = rooms[index]
   const camera = useMemo(
     () => ({
-      position: [focus ? -offset : 0, 1.65, focus ? spawn.z - 1.72 : 2.25],
-      rotation: [0, !focus && innerWidth < innerHeight ? 0.45 : 0, 0],
+      position: focusFrame
+        ? [focusFrame.x, 1.65, focusFrame.z + 2.25]
+        : [0, 1.65, 10.4],
+      rotation: [0, 0, 0],
       fov: 67,
       near: 0.035,
       far: 45,
@@ -293,16 +355,19 @@ export default function Museum({ items, open, leave, paused, focus }) {
       <Boundary fallback={archive}>
         <Canvas
           camera={camera}
+          shadows="percentage"
           dpr={[1, 1.5]}
           gl={{ antialias: true, toneMapping: T.NoToneMapping }}
-          frameloop={paused || list ? 'demand' : 'always'}
+          frameloop={paused || list || seat ? 'demand' : 'always'}
           fallback={archive}
         >
           <Suspense fallback={null}>
             <Architecture rooms={rooms} index={index} />
             <Controller
               rooms={rooms}
-              spawn={spawn}
+              seat={seat}
+              onSeat={setSeat}
+              onNearby={setBench}
               paused={paused || list}
               stick={stick}
               open={open}
@@ -312,23 +377,35 @@ export default function Museum({ items, open, leave, paused, focus }) {
             />
           </Suspense>
         </Canvas>
-        {list ? (
+        {seat ? (
+          <Voice seat={seat} stand={() => setSeat(null)} />
+        ) : list ? (
           archive
         ) : (
           <>
             <div className="roomName">
               <small>
-                GALLERY {String(index + 1).padStart(2, '0')} /{' '}
-                {String(rooms.length).padStart(2, '0')}
+                {room
+                  ? 'COLLECTION ' + String(index + 1).padStart(2, '0')
+                  : 'AFTERSTILL   /   ATRIUM'}
               </small>
-              {room.name}
+              {room?.name || 'The Grand Hall'}
             </div>
             <div id="reticle" className={aim?.near ? 'ready' : ''} />
+            {bench && (
+              <button id="sit" className="glass" onClick={() => setSeat(bench)}>
+                Sit & talk · {bench.title} {locked ? '[F]' : ''}
+              </button>
+            )}
             <div id="instructions">
               {aim ? (
                 <span>
-                  {aim.near ? 'Click to read' : 'Move closer'} ·{' '}
-                  {aim.item.title}
+                  {aim.seat
+                    ? 'Click to sit'
+                    : aim.near
+                      ? 'Click to read'
+                      : 'Move closer'}{' '}
+                  · {aim.item.title}
                 </span>
               ) : (
                 <>
@@ -337,7 +414,7 @@ export default function Museum({ items, open, leave, paused, focus }) {
                     {locked
                       ? 'Mouse to look　 Esc to release'
                       : 'Click to look around'}
-                    {'　'}Click a frame to read
+                    {'　'}F near a bench to sit
                   </span>
                   <span className="touch">
                     Drag to look · Tap a nearby frame
@@ -348,7 +425,7 @@ export default function Museum({ items, open, leave, paused, focus }) {
             <Stick stick={stick} />
           </>
         )}
-        {!locked && (
+        {!locked && !seat && (
           <button className="glass" id="index" onClick={() => setList(!list)}>
             {list ? 'Back to gallery' : 'Story index'}
           </button>

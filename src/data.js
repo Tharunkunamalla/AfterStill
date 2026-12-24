@@ -29,6 +29,36 @@ export const samples = [
     'Photograph',
     'We knew the shortcut. We always took the long road anyway. For another twelve minutes we could ride side by side and talk about who we were going to be.',
   ],
+  [
+    'The borrowed car',
+    'Memory',
+    'The first time my brother trusted me with his car I drove all the way to the sea. I brought him back a bag of lemons and an empty tank.',
+  ],
+  [
+    'Last ride',
+    'Confession',
+    'I told you the wheel had stopped at the top. Really I had asked the operator for one more turn.',
+  ],
+  [
+    'A quieter audience',
+    'Photograph',
+    'Every afternoon at four she stretched across the strings. I learned to play with the soft pedal down.',
+  ],
+  [
+    'The blue umbrella',
+    'Confession',
+    'I still take the long route past the café. Only once have I seen you there. I walked right by.',
+  ],
+  [
+    'Before the sun',
+    'Unfinished dream',
+    'One day I want to cross the dunes on foot and sleep under a sky without streetlights.',
+  ],
+  [
+    'A balcony in July',
+    'Unfinished dream',
+    'In the house we drew on napkins there was always a balcony wide enough for two chairs and a washing line.',
+  ],
 ].map(([title, kind, story], i) => ({
   id: 'sample' + i,
   title,
@@ -52,19 +82,27 @@ export async function api(path, data) {
 }
 
 export async function publish(data) {
-  const file = data.get('photo')
-  if (file.size > 8388608) throw Error('Choose a photo under 8 MB.')
-  if (file.size) {
-    const bitmap = await createImageBitmap(file)
-    const canvas = document.createElement('canvas')
-    const scale = 24 / Math.max(bitmap.width, bitmap.height)
-    canvas.width = Math.max(1, Math.round(bitmap.width * scale))
-    canvas.height = Math.max(1, Math.round(bitmap.height * scale))
-    canvas.getContext('2d').drawImage(bitmap, 0, 0, canvas.width, canvas.height)
-    bitmap.close()
-    data.set('preview', canvas.toDataURL('image/jpeg', 0.55))
+  const files = data.getAll('photo').filter((f) => f.size)
+  if (
+    files.length > 6 ||
+    files.reduce((n, f) => n + f.size, 0) > 24 * 1024 * 1024
+  )
+    throw Error('Select up to six photos, 24 MB total.')
+  for (const file of files) {
+    if (file.size > 8388608) throw Error('Choose a photo under 8 MB.')
+    if (file.size) {
+      const bitmap = await createImageBitmap(file)
+      const canvas = document.createElement('canvas')
+      const scale = 24 / Math.max(bitmap.width, bitmap.height)
+      canvas.width = Math.max(1, Math.round(bitmap.width * scale))
+      canvas.height = Math.max(1, Math.round(bitmap.height * scale))
+      canvas
+        .getContext('2d')
+        .drawImage(bitmap, 0, 0, canvas.width, canvas.height)
+      bitmap.close()
+      data.append('preview', canvas.toDataURL('image/jpeg', 0.55))
+    }
   }
-
   return api('stories', data)
 }
 export const categories = [

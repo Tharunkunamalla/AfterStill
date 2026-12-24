@@ -1,42 +1,59 @@
 import { categories } from './data.js'
-
-export const depth = 8,
-  halfWidth = 5,
-  gate = 1.45
+export const front = 12,
+  width = 15,
+  pitch = 12
+export const benches = [-1, 1, -1, 1].map((side, i) => ({
+  id: 'seat-' + i,
+  x: side * 3.25,
+  z: i < 2 ? 4 : -8,
+  title: ['Dawn bench', 'Dusk bench', 'Moon bench', 'Star bench'][i],
+}))
 export function plan(items) {
   const rooms = []
   for (const [kind, name, tint] of categories) {
-    const collection = items.filter((item) => item.kind === kind)
-    for (let i = 0; i < collection.length; i += 2) {
-      const index = rooms.length
-      rooms.push({
-        index,
-        z: -index * depth,
-        name,
-        tint,
-        works: collection.slice(i, i + 2),
-      })
+    const collection = items.filter((i) => i.kind === kind)
+    for (let i = 0; i < collection.length; i += 3) {
+      const index = rooms.length,
+        side = index % 2 ? 1 : -1,
+        z = -Math.floor(index / 2) * pitch
+      const works = collection.slice(i, i + 3)
+      const frames = works.map((item, k) => ({
+        item,
+        x: side * (8.8 + (k - (works.length - 1) / 2) * 3.12),
+        z: z + 0.33,
+      }))
+      rooms.push({ index, z, name, tint, side, works, frames })
     }
   }
   return rooms
 }
-export function roomAt(z, count) {
-  return Math.max(0, Math.min(count - 1, Math.floor((4 - z) / depth)))
+export const back = (rooms) => rooms.at(-1).z - 8
+export function roomAt(x, z, rooms) {
+  if (Math.abs(x) < 4) return -1
+  return rooms.findIndex(
+    (r) => Math.sign(x) === r.side && z >= r.z && z < r.z + pitch,
+  )
 }
-// Expand static geometry by the visitor radius, sliding along obstacles one axis at a time.
-export function clear(x, z, count) {
+export function clear(x, z, rooms) {
+  if (Math.abs(x) > width - 0.42 || z > front - 0.42 || z < back(rooms) + 0.42)
+    return false
   if (
-    Math.abs(x) > halfWidth - 0.38 ||
-    z > 3.55 ||
-    z < 4 - count * depth + 0.54
+    rooms.some(
+      (r) =>
+        Math.abs(z - r.z) < 0.68 && x * r.side > 3.63 && x * r.side < 13.97,
+    )
   )
     return false
-  const dz = z + roomAt(z, count) * depth
-  if (Math.abs(dz) > 3.46 && Math.abs(x) > gate - 0.32) return false
-  if (Math.abs(Math.abs(x) - 3.66) < 0.66 && Math.abs(dz) < 1.49) return false
-  return true
+  return !benches.some(
+    (b) => Math.abs(x - b.x) < 0.74 && Math.abs(z - b.z) < 1.62,
+  )
 }
-export function move(p, dx, dz, count) {
-  if (clear(p.x + dx, p.z, count)) p.x += dx
-  if (clear(p.x, p.z + dz, count)) p.z += dz
+export function move(p, dx, dz, rooms) {
+  if (clear(p.x + dx, p.z, rooms)) p.x += dx
+  if (clear(p.x, p.z + dz, rooms)) p.z += dz
+}
+export function nearby(p) {
+  return benches.find(
+    (b) => Math.hypot(p.x - b.x, Math.max(0, Math.abs(p.z - b.z) - 1)) < 1.95,
+  )
 }

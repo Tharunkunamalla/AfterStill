@@ -24,7 +24,7 @@ function Landing({ open, enter, items, inside }) {
   return (
     <main id="landing" inert={inside} onPointerMove={move}>
       <div id="prints">
-        {samples.map((item, i) => (
+        {samples.slice(0, 6).map((item, i) => (
           <button
             key={item.id}
             className="print"
@@ -126,7 +126,7 @@ function Share({ onPublish }) {
     >
       <h2>Share a story</h2>
       <label>
-        Exhibition room
+        Collection
         <select
           name="kind"
           onChange={(e) => setPhoto(e.target.value === 'Photograph')}
@@ -157,9 +157,10 @@ function Share({ onPublish }) {
         ></textarea>
       </label>
       <label>
-        Photo · JPEG, PNG or WebP up to 8 MB
+        Up to 6 photos · JPEG, PNG or WebP · 8 MB each, 24 MB total
         <input
           name="photo"
+          multiple
           required={photo}
           type="file"
           accept="image/jpeg,image/png,image/webp"
@@ -173,17 +174,25 @@ function Share({ onPublish }) {
         </label>
         <div className="accounts">
           <label>
-            X<input name="X" placeholder="@handle" maxLength="32" />
+            X<input name="X" placeholder="@handle" maxLength="130" />
           </label>
           <label>
             Instagram
-            <input name="Instagram" placeholder="@handle" maxLength="32" />
+            <input name="Instagram" placeholder="@handle" maxLength="130" />
           </label>
           <label>
-            Discord
-            <input name="Discord" placeholder="username" maxLength="32" />
+            Discord ID
+            <input
+              name="Discord"
+              placeholder="User ID or link"
+              maxLength="130"
+            />
           </label>
         </div>
+        <p>
+          Enter handles or profile URLs. For Discord use a numeric user ID or
+          discord.com/users/… link.
+        </p>
       </details>
       <p>
         Public and anonymous by default. Socials appear only with a name.
@@ -266,15 +275,33 @@ function Comments({ id }) {
 }
 function Story({ item }) {
   const [zoom, setZoom] = useState(false)
+  const [selected, select] = useState(0)
+  const photos = item.photos || [item]
   return (
     <>
       {item.preview && (
-        <img
-          className={zoom ? 'full zoom' : 'full'}
-          onClick={() => setZoom(!zoom)}
-          src={original(item)}
-          alt={item.title}
-        />
+        <div className="album">
+          <img
+            className={zoom ? 'full zoom' : 'full'}
+            onClick={() => setZoom(!zoom)}
+            src={original(photos[selected])}
+            alt={item.title}
+          />
+          {photos.length > 1 && (
+            <nav aria-label="Photos">
+              {photos.map((photo, i) => (
+                <button
+                  key={photo.id}
+                  aria-label={'View photo ' + (i + 1)}
+                  aria-pressed={selected === i}
+                  onClick={() => select(i)}
+                >
+                  <img src={photo.preview} alt="" />
+                </button>
+              ))}
+            </nav>
+          )}
+        </div>
       )}
       <section className="panel">
         <small>
@@ -286,20 +313,22 @@ function Story({ item }) {
           <strong>{item.author}</strong>
           {Object.entries(JSON.parse(item.socials || '{}')).map(
             ([site, handle]) =>
-              site === 'Discord' ? (
+              site === 'Discord' && !/^\d{15,22}$/.test(handle) ? (
                 <span key={site}>Discord @{handle}</span>
               ) : (
                 <a
                   key={site}
                   href={
-                    (site === 'X'
-                      ? 'https://x.com/'
-                      : 'https://instagram.com/') + encodeURIComponent(handle)
+                    (site === 'Discord'
+                      ? 'https://discord.com/users/'
+                      : site === 'X'
+                        ? 'https://x.com/'
+                        : 'https://instagram.com/') + encodeURIComponent(handle)
                   }
                   target="_blank"
                   rel="noopener noreferrer"
                 >
-                  {site} @{handle} ↗
+                  {site} {site === 'Discord' ? 'profile' : '@' + handle} ↗
                 </a>
               ),
           )}
@@ -336,7 +365,8 @@ function Modal({ value, close, onPublish }) {
               What would you put in a frame if you could keep just one moment?
             </p>
             <p>
-              Afterstill is a digital museum of everyday lives. Walk with WASD,
+              Afterstill is a digital museum of everyday lives. Sit at a bench
+              to join an optional public voice conversation. Walk with WASD,
               then click the floor to capture the mouse and look around. Press
               Escape to release it. On touchscreens use the joystick and drag to
               look. Approach a frame and click it to read its story and leave a
@@ -344,7 +374,7 @@ function Modal({ value, close, onPublish }) {
             </p>
             <p>
               Share a memory without a name, or sign it and add your socials.
-              Names are self-chosen. The six opening exhibits marked “Sample”
+              Names are self-chosen. The twelve opening exhibits marked “Sample”
               are fictional stories with generated photographs.
             </p>
             <a
