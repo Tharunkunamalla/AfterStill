@@ -144,15 +144,16 @@ try {
   await page.waitForSelector('canvas')
   await page.waitForSelector('canvas[data-ready]')
   await page.waitForSelector('#visitors:has-text("1 here")')
-  async function customize(p, name, coat, style) {
+  async function customize(p, name, coat, style, body) {
     await p.click('#visitors')
+    await p.getByRole('button', { name: body, exact: true }).click()
     await p.fill('input[name=username]', name)
     await p.click('[aria-label="coat ' + coat + '"]')
     await p.click('[aria-label="' + style + '"]')
     await p.click('.visitors .primary')
     await p.waitForSelector('.visitors', { state: 'hidden' })
   }
-  await customize(page, 'Mika', 2, 'Headset')
+  await customize(page, 'Mika', 2, 'Headset', 'Man')
   await page.keyboard.down('w')
   await page.keyboard.down('a')
   await page.waitForSelector('#sit')
@@ -169,7 +170,7 @@ try {
   await guest.click('#enter')
   await guest.waitForSelector('canvas[data-ready]')
   await guest.waitForSelector('#visitors:has-text("2 here")')
-  await customize(guest, 'River', 1, 'Beanie')
+  await customize(guest, 'River', 1, 'Beanie', 'Woman')
   await page.waitForSelector('#visitors:has-text("2 here")')
   await guest.keyboard.down('w')
   await guest.keyboard.down('a')
@@ -201,6 +202,7 @@ try {
   assert.equal(river.seat, mika.seat)
   assert.notEqual(river.slot, mika.slot)
   assert.equal(river.coat, 0)
+  assert.equal(river.body, 'woman')
   assert.ok(
     presence.some((m) => m.type === 'move' && m.id === river.id && m.z < 10),
   )

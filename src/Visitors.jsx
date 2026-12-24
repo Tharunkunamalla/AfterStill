@@ -15,6 +15,7 @@ function defaults() {
   const fallback = {
     name: 'Guest ' + (1000 + (n % 9000)),
     coat: n % 6,
+    body: 'man',
     skin: (n >> 4) & 3,
     style: Math.floor(n / 13) % 3,
   }
@@ -26,7 +27,7 @@ function defaults() {
       coats[saved.coat] &&
       tones[saved.skin]
     )
-      return saved
+      return { ...saved, body: saved.body === 'woman' ? 'woman' : 'man' }
   } catch {}
   return fallback
 }
@@ -161,10 +162,21 @@ export function useVisitors(start) {
 }
 
 function Portrait({ p }) {
+  const woman = p.body === 'woman'
   return (
     <svg className="portrait" viewBox="0 0 80 80" aria-hidden="true">
       <circle cx="40" cy="40" r="40" fill="#201a37" />
-      <path d="M9 80Q12 53 40 54Q68 53 71 80Z" fill={coats[p.coat]} />
+      {woman && (
+        <rect x="13" y="18" rx="15" width="54" height="52" fill="#382739" />
+      )}
+      <path
+        d={
+          woman
+            ? 'M16 80Q18 54 40 54Q62 54 64 80Z'
+            : 'M9 80Q12 53 40 54Q68 53 71 80Z'
+        }
+        fill={coats[p.coat]}
+      />
       <rect x="17" y="15" rx="19" width="46" height="46" fill={tones[p.skin]} />
       <path
         d="M16 40 Q6 7 39 8 Q72 5 64 39 L53 24 Q42 34 16 34Z"
@@ -256,6 +268,23 @@ export function Visitors({ session, editing, edit, locked }) {
                     title="Use letters, numbers, spaces, dots, hyphens and underscores."
                   />
                 </label>
+              </div>
+              <div
+                className="swatches bodyChoice"
+                role="group"
+                aria-label="Avatar body"
+              >
+                <span>Body</span>
+                {['man', 'woman'].map((body) => (
+                  <button
+                    key={body}
+                    type="button"
+                    aria-pressed={draft.body === body}
+                    onClick={() => setDraft({ ...draft, body })}
+                  >
+                    {body === 'woman' ? 'Woman' : 'Man'}
+                  </button>
+                ))}
               </div>
               {['coat', 'skin', 'style'].map((key, i) => (
                 <div className="swatches" key={key}>

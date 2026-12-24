@@ -5,6 +5,15 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { coats, tones } from './Visitors'
 
 const cube = new RoundedBoxGeometry(1, 1, 1, 2, 0.19)
+// Subdivide the straight sides so the jacket can taper at the waist.
+const fitted = new T.BoxGeometry(1, 1, 1, 1, 12, 1)
+const points = fitted.attributes.position
+for (let i = 0; i < points.count; i++) {
+  const y = points.getY(i)
+  const width = 0.82 + 0.15 * Math.cos((y + 0.5) * Math.PI * 2) - 0.12 * y
+  points.setX(i, points.getX(i) * width)
+}
+fitted.computeVertexNormals()
 const sphere = new T.SphereGeometry(0.5, 16, 12)
 const ink = '#252039',
   hair = '#372335',
@@ -16,10 +25,13 @@ function Shape({ p, s, c, g = cube, r = 0 }) {
     </mesh>
   )
 }
-function Head({ style, skin, coat, speaking }) {
+function Head({ style, skin, coat, speaking, woman }) {
   return (
     <group position={[0, 0.81, 0]}>
       <Shape p={[0, 0, 0]} s={[0.434, 0.44, 0.418]} c={skin} />
+      {woman && (
+        <Shape p={[0, -0.072, -0.166]} s={[0.47, 0.485, 0.175]} c={hair} />
+      )}
       <Shape
         p={[0, 0.157, -0.028]}
         s={[0.47, style === 0 ? 0.142 : 0.222, style === 0 ? 0.42 : 0.47]}
@@ -38,6 +50,14 @@ function Head({ style, skin, coat, speaking }) {
       />
       {[-1, 1].map((i) => (
         <group key={i}>
+          {woman && (
+            <Shape
+              p={[i * 0.205, -0.11, -0.055]}
+              s={[0.087, 0.42, 0.265]}
+              c={hair}
+              r={i * 0.085}
+            />
+          )}
           <Shape
             p={[i * 0.087, 0.008, 0.214]}
             s={[0.035, 0.064, 0.019]}
@@ -160,6 +180,8 @@ function Visitor({ player, rig }) {
     sitting = useRef(player.seat ? 1 : 0)
   const coat = coats[player.coat],
     skin = tones[player.skin]
+  const woman = player.body === 'woman'
+  const shoulder = woman ? 0.235 : 0.27
   const heading = useMemo(() => player.yaw + Math.PI, [])
   const initial = useMemo(() => [player.x, 0, player.z], [])
   useFrame(({ camera, clock }, delta) => {
@@ -205,7 +227,7 @@ function Visitor({ player, rig }) {
     for (let i = 0; i < 2; i++) {
       const swing = (i ? 1 : -1) * walk
       arms.current[i].rotation.x = swing * 0.53 - 0.76 * sit
-      arms.current[i].position.x = (i ? 1 : -1) * (0.27 - 0.025 * sit)
+      arms.current[i].position.x = (i ? 1 : -1) * (shoulder - 0.025 * sit)
       arms.current[i].rotation.z = (i ? 1 : -1) * (0.065 - 0.27 * sit)
       legs.current[i].rotation.x = -swing * 0.57 - (sit * Math.PI) / 2
       knees.current[i].rotation.x =
@@ -234,23 +256,36 @@ function Visitor({ player, rig }) {
       </mesh>
       <group ref={body}>
         <Head
+          woman={woman}
           style={player.style}
           coat={coat}
           skin={skin}
           speaking={player.voice === 'speaking'}
         />
-        <Shape p={[0, 0.288, 0]} s={[0.43, 0.582, 0.298]} c={coat} />
-        <Shape p={[0, 0.556, 0]} s={[0.45, 0.132, 0.337]} c={white} />
-        <Shape p={[0, 0.28, 0.15]} s={[0.014, 0.45, 0.01]} c={white} />
-        <Shape p={[0.115, 0.384, 0.151]} s={[0.079, 0.067, 0.014]} c={white} />
-        <Shape p={[0, 0.31, -0.193]} s={[0.358, 0.422, 0.19]} c={ink} />
-        <Shape p={[0, 0.247, -0.293]} s={[0.263, 0.144, 0.06]} c={coat} />
-        <Shape p={[0, 0.36, -0.295]} s={[0.088, 0.059, 0.017]} c="#efbc73" />
+        <group scale={woman ? [0.89, 1, 0.93] : [1, 1, 1]}>
+          <Shape
+            p={[0, 0.288, 0]}
+            s={[0.43, 0.582, 0.298]}
+            c={coat}
+            g={woman ? fitted : cube}
+          />
+          <Shape p={[0, 0.556, 0]} s={[0.45, 0.132, 0.337]} c={white} />
+          <Shape p={[0, 0.28, 0.15]} s={[0.014, 0.45, 0.01]} c={white} />
+          <Shape
+            p={[0.115, 0.384, 0.151]}
+            s={[0.079, 0.067, 0.014]}
+            c={white}
+          />
+          <Shape p={[0, 0.31, -0.193]} s={[0.358, 0.422, 0.19]} c={ink} />
+          <Shape p={[0, 0.247, -0.293]} s={[0.263, 0.144, 0.06]} c={coat} />
+          <Shape p={[0, 0.36, -0.295]} s={[0.088, 0.059, 0.017]} c="#efbc73" />
+        </group>
         {[-1, 1].map((side, i) => (
           <group key={side}>
             <group
               ref={(el) => (arms.current[i] = el)}
-              position={[side * 0.27, 0.462, 0]}
+              position={[side * shoulder, 0.462, 0]}
+              scale={woman ? [0.83, 1, 0.89] : [1, 1, 1]}
               rotation-z={side * 0.065}
             >
               <Shape p={[0, -0.187, 0]} s={[0.143, 0.49, 0.194]} c={coat} />
@@ -259,7 +294,8 @@ function Visitor({ player, rig }) {
             </group>
             <group
               ref={(el) => (legs.current[i] = el)}
-              position={[side * 0.108, 0.016, 0]}
+              position={[side * (woman ? 0.098 : 0.108), 0.016, 0]}
+              scale-x={woman ? 0.9 : 1}
             >
               <Shape p={[0, -0.175, 0]} s={[0.197, 0.43, 0.245]} c={ink} />
               <group

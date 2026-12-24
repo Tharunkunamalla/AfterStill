@@ -77,6 +77,7 @@ export class Atrium {
       }
       Object.assign(p, {
         name,
+        body: m.body === 'woman' ? 'woman' : 'man',
         coat: color(m.coat, 6),
         skin: color(m.skin, 4),
         style: color(m.style, 3),
