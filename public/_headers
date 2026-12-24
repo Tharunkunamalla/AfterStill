@@ -1,4 +1,4 @@
 /*
-  Content-Security-Policy: connect-src 'self' wss://afterstill.tharunkunamalla7-1d0.workers.dev ws://127.0.0.1:8791 ws://localhost:8791; default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'
+  Content-Security-Policy: connect-src 'self' wss://afterstill.pages.dev ws://127.0.0.1:8791 ws://localhost:8791; default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'
   Referrer-Policy: no-referrer
   X-Content-Type-Options: nosniff

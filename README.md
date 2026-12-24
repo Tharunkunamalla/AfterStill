@@ -2,7 +2,7 @@
 
 [Visit Afterstill](https://afterstill.pages.dev/) · [Tharun on GitHub](https://github.com/Tharunkunamalla) · [Buy me a coffee](https://buymeacoffee.com/tharun_0509)
 
-The short address uses a Cloudflare Pages Function in `pages/` to forward requests to the production Worker through the MUSEUM service binding. Regular Worker deployments update both addresses. Only when changing the Pages routing itself, run `npx wrangler pages deploy --branch main` from `pages/`.
+The public site uses a Cloudflare Pages Function in `pages/` to forward requests to the production Worker through the MUSEUM service binding. Direct requests to the Worker address permanently redirect to Pages. Keep that route enabled so existing bookmarks work. Only when changing the Pages routing itself, run `npx wrangler pages deploy --branch main` from `pages/`.
 
 A multiplayer 3D museum of memories, confessions, photographs and unfinished dreams. A central promenade opens onto exhibition walls on both sides. Each wall holds three stories. New work expands the atrium.
 

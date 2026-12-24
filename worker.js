@@ -220,6 +220,14 @@ async function handle(request, { DB, PHOTOS, WRITES, BENCHES, HALL }) {
 export default {
   async fetch(request, env) {
     try {
+      // Pages forwards its original URL through the service binding.
+      const url = new URL(request.url)
+      if (url.hostname.endsWith('.workers.dev')) {
+        url.protocol = 'https:'
+        url.host = 'afterstill.pages.dev'
+        return Response.redirect(url.href, 308)
+      }
+      if (!url.pathname.startsWith('/api/')) return env.ASSETS.fetch(request)
       return await handle(request, env)
     } catch (error) {
       if (error instanceof Response) return error
