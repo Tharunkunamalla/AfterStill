@@ -8,6 +8,7 @@ import HallButton from './HallButton'
 import PhotoPicker from './PhotoPicker'
 import './style.css'
 import './share.css'
+import './exhibit.css'
 const Museum = lazy(() => import('./Museum'))
 const optics = {
   tintColor: '#b8caff',
@@ -210,7 +211,14 @@ function Share({ onPublish }) {
     </Form>
   )
 }
-function Comments({ id }) {
+function Initial({ name }) {
+  return (
+    <span className="initial" aria-hidden="true">
+      {Array.from(name)[0]?.toUpperCase() || '✦'}
+    </span>
+  )
+}
+function Comments({ id, active }) {
   const [rows, setRows] = useState([])
   const [state, setState] = useState('Loading…')
   const path = 'comments/' + id
@@ -228,34 +236,62 @@ function Comments({ id }) {
     }
   }
   useEffect(() => {
-    fetchRows()
-  }, [id])
+    if (active && !version.current) fetchRows()
+  }, [active, id])
   const list = useRef()
   return (
     <>
-      <h3 className="commentHeading">
-        <svg viewBox="0 0 24 24" aria-hidden="true">
-          <path d="M21 11a9 8 0 0 1-9 8 10 10 0 0 1-4-.8L3 20l1.3-4.7A9 8 0 1 1 21 11Z" />
-        </svg>
-        Comments
-      </h3>
+      <div
+        ref={list}
+        className="thread"
+        role="region"
+        aria-label="Reader comments"
+        tabIndex={0}
+      >
+        {rows.map((row) => (
+          <article key={row.id}>
+            <Initial name={row.author} />
+            <strong>{row.author}</strong>
+            <time dateTime={new Date(row.created).toISOString()}>
+              {new Date(row.created).toLocaleDateString(undefined, {
+                month: 'short',
+                day: 'numeric',
+                year: 'numeric',
+              })}
+            </time>
+            <p>{row.body}</p>
+          </article>
+        ))}
+        {!state && !rows.length && (
+          <div className="quiet">
+            <span aria-hidden="true">✦</span>Be the first to comment.
+          </div>
+        )}
+        {state && (
+          <button
+            disabled={state === 'Loading…'}
+            onClick={() => fetchRows(rows.at(-1)?.id)}
+          >
+            {state}
+          </button>
+        )}
+      </div>
       <Form
         id="discussion"
-        label="Post comment"
+        label={
+          <>
+            Post comment{' '}
+            <svg aria-hidden="true" viewBox="0 0 24 24">
+              <path d="M3 10 21 3l-7 18-3-8-8-3zm8 3L21 3" />
+            </svg>
+          </>
+        }
         save={async (data) => {
           await api(path, data)
           await fetchRows()
-          requestAnimationFrame(() =>
-            list.current?.scrollIntoView({ block: 'nearest' }),
-          )
+          list.current?.scrollTo(0, 0)
         }}
       >
-        <input
-          name="author"
-          maxLength={32}
-          aria-label="Comment display name"
-          placeholder="Name (optional)"
-        />
         <textarea
           aria-label="Comment"
           name="body"
@@ -264,29 +300,18 @@ function Comments({ id }) {
           rows={2}
           placeholder="Leave a kind thought…"
         />
+        <input
+          name="author"
+          maxLength={32}
+          aria-label="Comment display name"
+          placeholder="Name (optional)"
+        />
       </Form>
-      <div ref={list}>
-        {rows.map((row) => (
-          <article key={row.id}>
-            <strong>{row.author}</strong>
-            <small> · {new Date(row.created).toLocaleDateString()}</small>
-            <p>{row.body}</p>
-          </article>
-        ))}
-        {!state && !rows.length && 'Be the first to comment.'}
-      </div>
-      {state && (
-        <button
-          disabled={state === 'Loading…'}
-          onClick={() => fetchRows(rows.at(-1)?.id)}
-        >
-          {state}
-        </button>
-      )}
     </>
   )
 }
 function Story({ item }) {
+  const [tab, setTab] = useState('Story')
   const [zoom, setZoom] = useState(false)
   const [selected, select] = useState(0)
   const photos = item.photos || [item]
@@ -317,38 +342,93 @@ function Story({ item }) {
           )}
         </div>
       )}
-      <section className="panel">
-        <small>
-          {item.kind}
-          {item.sample ? ' · Sample fiction' : ''}
-        </small>
-        <h2>{item.title}</h2>
-        <div className="links">
-          <strong>{item.author}</strong>
-          {Object.entries(JSON.parse(item.socials || '{}')).map(
-            ([site, handle]) =>
-              site === 'Discord' && !/^\d{15,22}$/.test(handle) ? (
-                <span key={site}>Discord @{handle}</span>
-              ) : (
-                <a
-                  key={site}
-                  href={
-                    (site === 'Discord'
-                      ? 'https://discord.com/users/'
-                      : site === 'X'
-                        ? 'https://x.com/'
-                        : 'https://instagram.com/') + encodeURIComponent(handle)
+      <section className="reader">
+        <div className="readerTabs" role="tablist" aria-label="Exhibit">
+          {['Story', 'Comments'].map((name) => (
+            <HallButton
+              key={name}
+              role="tab"
+              id={'tab' + name}
+              aria-selected={name === tab}
+              aria-controls={'pane' + name}
+              tabIndex={name === tab ? 0 : -1}
+              onClick={() => setTab(name)}
+              onKeyDown={(e) => {
+                if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key))
+                  return
+                e.preventDefault()
+                const next =
+                  e.key === 'Home'
+                    ? 'Story'
+                    : e.key === 'End'
+                      ? 'Comments'
+                      : tab === 'Story'
+                        ? 'Comments'
+                        : 'Story'
+                setTab(next)
+                document.getElementById('tab' + next)?.focus()
+              }}
+            >
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path
+                  d={
+                    name === 'Story'
+                      ? 'M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14'
+                      : 'M21 11a9 8 0 0 1-9 8 10 10 0 0 1-4-.8L3 20l1.3-4.7A9 8 0 1 1 21 11Z'
                   }
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
-                  {site} {site === 'Discord' ? 'profile' : '@' + handle} ↗
-                </a>
-              ),
-          )}
+                />
+              </svg>
+              {name}
+            </HallButton>
+          ))}
         </div>
-        <p>{item.story}</p>
-        <Comments id={item.id} />
+        <div
+          id="paneStory"
+          role="tabpanel"
+          aria-labelledby="tabStory"
+          hidden={tab !== 'Story'}
+          tabIndex={0}
+        >
+          <small>✦　{item.sample ? 'Sample fiction' : item.kind}</small>
+          <h2>{item.title}</h2>
+          <div className="links">
+            <strong>
+              <Initial name={item.author} />
+              {item.author}
+            </strong>
+            {Object.entries(JSON.parse(item.socials || '{}')).map(
+              ([site, handle]) =>
+                site === 'Discord' && !/^\d{15,22}$/.test(handle) ? (
+                  <span key={site}>Discord @{handle}</span>
+                ) : (
+                  <a
+                    key={site}
+                    href={
+                      (site === 'Discord'
+                        ? 'https://discord.com/users/'
+                        : site === 'X'
+                          ? 'https://x.com/'
+                          : 'https://instagram.com/') +
+                      encodeURIComponent(handle)
+                    }
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    {site} {site === 'Discord' ? 'profile' : '@' + handle} ↗
+                  </a>
+                ),
+            )}
+          </div>
+          <p>{item.story}</p>
+        </div>
+        <div
+          id="paneComments"
+          role="tabpanel"
+          aria-labelledby="tabComments"
+          hidden={tab !== 'Comments'}
+        >
+          <Comments id={item.id} active={tab === 'Comments'} />
+        </div>
       </section>
     </>
   )
@@ -364,10 +444,13 @@ function Modal({ value, close, onPublish }) {
       className={
         value === 'share'
           ? 'shareDialog'
-          : value.preview || value.sample
-            ? 'view'
+          : value.id
+            ? value.preview || value.sample
+              ? 'view'
+              : 'view textOnly'
             : ''
       }
+      aria-label={value.id ? value.title : undefined}
       aria-labelledby={value === 'share' ? 'shareHeading' : undefined}
       onCancel={close}
       onClick={(e) => {

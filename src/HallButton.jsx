@@ -5,7 +5,7 @@ export default function HallButton({ children, ...props }) {
   return (
     <button data-glass-host="" {...props}>
       <GlassLayer
-        key={String(props['aria-pressed'])}
+        key={String(props['aria-pressed'] ?? props['aria-selected'])}
         material="tinted"
         pull={false}
       />

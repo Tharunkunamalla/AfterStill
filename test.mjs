@@ -207,6 +207,39 @@ try {
   await page.mouse.down()
   await page.mouse.up()
   await page.waitForSelector('dialog h2')
+  const mockComments = '**/api/comments/**'
+  await page.route(mockComments, (route) => {
+    const rows = Array.from({ length: 35 }, (_, i) => ({
+      id: 35 - i,
+      author: ['Rin', 'Asha', 'Mateo'][i % 3],
+      created: Date.now() - i * 86400000,
+      body: [
+        'This brought back a memory of home.',
+        'Thank you for sharing this.',
+        'I remember the light looking just like this in late summer.',
+      ][i % 3],
+    }))
+    return route.fulfill({
+      json: route.request().url().includes('before=')
+        ? rows.slice(30)
+        : rows.slice(0, 30),
+    })
+  })
+  await snap('reader')
+  await page.click('#tabComments')
+  await page.waitForSelector('article')
+  await page.fill('#discussion textarea', 'Keep my draft')
+  await page.click('#tabStory')
+  await page.click('#tabComments')
+  assert.equal(await page.inputValue('#discussion textarea'), 'Keep my draft')
+  await snap('thread')
+  const formTop = await page.locator('#discussion').boundingBox()
+  await page.click('.thread > button')
+  await page.waitForSelector('article:nth-child(35)')
+  assert.ok(await page.locator('.thread').evaluate((el) => el.scrollTop > 0))
+  assert.equal(await page.locator('dialog').evaluate((el) => el.scrollTop), 0)
+  assert.deepEqual(await page.locator('#discussion').boundingBox(), formTop)
+  await page.unroute(mockComments)
   assert.equal(await page.evaluate(() => !!document.pointerLockElement), false)
   await page.click('#close')
   await page.click('#exit')
@@ -402,10 +435,13 @@ try {
       'https://discord.com/users/123456789012345678',
     ],
   )
+  await snap('readerMobile')
+  await page.click('#tabComments')
   await page.fill('[name=body]', 'Test reply')
   await page.fill('[name=author]', 'Visitor')
   await page.click('#discussion button')
   await page.waitForSelector('article')
+  await snap('threadMobile')
   await page.reload({ waitUntil: 'networkidle' })
   await page.click('#enter')
   await page.click('#index')
@@ -416,6 +452,7 @@ try {
   assert.equal(await archive.locator('.studyThumb').count(), samples.length)
   await snap('index')
   await page.getByRole('button', { name: title }).click()
+  await page.click('#tabComments')
   await page.waitForSelector('article')
   assert.match(await page.innerText('article'), /Visitor.*Test reply/s)
   assert.deepEqual(errors, [])
