@@ -1,0 +1,9 @@
+CREATE TABLE IF NOT EXISTS exhibits (
+ id TEXT PRIMARY KEY, title TEXT NOT NULL, story TEXT NOT NULL, kind TEXT NOT NULL,
+ author TEXT NOT NULL, socials TEXT NOT NULL, preview TEXT, created INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS exhibit_date ON exhibits(created DESC);
+CREATE TABLE IF NOT EXISTS comments (
+ id INTEGER PRIMARY KEY, exhibit TEXT NOT NULL, author TEXT NOT NULL, body TEXT NOT NULL, created INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS thread ON comments(exhibit,id);

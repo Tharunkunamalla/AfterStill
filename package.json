@@ -1,0 +1,28 @@
+{
+  "name": "afterstill",
+  "version": "1.0.0",
+  "description": "Afterstill, a walkable collection of human stories on Cloudflare Workers.",
+  "scripts": {
+    "test": "node test.mjs",
+    "dev": "wrangler dev --port 8787",
+    "setup": "wrangler d1 execute DB --local --file=schema.sql",
+    "deploy": "wrangler d1 execute DB --remote --file=schema.sql && wrangler deploy"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Tharunkunamalla/Human-Museum.git"
+  },
+  "bugs": {
+    "url": "https://github.com/Tharunkunamalla/Human-Museum/issues"
+  },
+  "homepage": "https://github.com/Tharunkunamalla/Human-Museum#readme",
+  "devDependencies": {
+    "@fontsource-variable/dm-sans": "^5.3.1",
+    "@fontsource/instrument-serif": "^5.3.1",
+    "playwright": "^1.66.1",
+    "sharp": "^0.35.6",
+    "wrangler": "^4.177.0"
+  },
+  "private": true,
+  "type": "module"
+}

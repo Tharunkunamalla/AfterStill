@@ -1,0 +1,48 @@
+import { chromium } from 'playwright'
+import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
+const browser = await chromium.launch({channel:process.env.BROWSER || 'chrome'})
+try {
+  const page = await browser.newPage({viewport:{width:1440,height:900}})
+  page.setDefaultTimeout(6000)
+  const errors = [], photos = []
+  page.on('pageerror',e=>errors.push(e.message))
+  page.on('request',r=>{if(/-504.webp|api\/photo/.test(r.url())) photos.push(r.url())})
+  page.on('response',async r=>{if(r.status()>=400)console.error(r.status(),r.url(),(await r.text()).slice(0,300))})
+  await page.goto('http://127.0.0.1:8787',{waitUntil:'networkidle'})
+  const snap = async name=>{
+    await page.waitForTimeout(1400)
+    if(process.env.SNAP) await page.screenshot({path:process.env.SNAP+'/'+name+'.jpg'})
+  }
+  await snap('desktop')
+  assert.equal(photos.length,0)
+  await page.click('#enter')
+  await snap('gallery')
+  assert.equal(photos.length,1)
+  await page.click('#next')
+  await page.waitForTimeout(900)
+  assert.equal(photos.length,2)
+  await page.click('#exit')
+  await page.setViewportSize({width:390,height:844})
+  await snap('phone')
+  await page.click('#share')
+  await page.fill('[name=title]','Test photo')
+  await page.fill('[name=story]','Local only')
+  await page.setInputFiles('[name=photo]','public/0-504.webp')
+  await page.click('form button')
+  await page.waitForSelector('dialog',{state:'hidden'})
+  const src = await page.getAttribute('.frame.near:has-text("Test photo") img','src')
+  assert.deepEqual(await (await page.request.get(new URL(src,page.url()).href)).body(),await readFile('public/0-504.webp'))
+  await page.click('#read')
+  await page.fill('[name=body]','Test reply')
+  await page.fill('[name=author]','Visitor')
+  await page.click('#discussion button')
+  await page.waitForSelector('article')
+  await page.reload({waitUntil:'networkidle'})
+  await page.click('#enter')
+  await page.click('#read')
+  await page.waitForSelector('article')
+  assert.match(await page.innerText('article'),/Visitor.*Test reply/s)
+  assert.deepEqual(errors,[])
+  console.log('Gallery, upload, original bytes and persistent comments passed')
+} finally {await browser.close()}
