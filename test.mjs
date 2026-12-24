@@ -5,6 +5,65 @@ import { move, plan, roomAt, clear } from './src/layout.js'
 import { PerspectiveCamera } from 'three'
 import { createRig, barriers, follow, scrollZoom } from './src/camera.js'
 import { samples } from './src/data.js'
+import { Atrium } from './presence.js'
+
+// Exercise a reconnect that arrives before the original socket has closed.
+{
+  const sockets = []
+  const hall = new Atrium({ getWebSockets: () => sockets })
+  function join(browserId) {
+    const socket = {
+      readyState: 1,
+      state: { id: crypto.randomUUID(), start: Date.now(), messages: 0 },
+      messages: [],
+      deserializeAttachment() {
+        return structuredClone(this.state)
+      },
+      serializeAttachment(state) {
+        this.state = structuredClone(state)
+      },
+      close(code) {
+        this.code = code
+        this.readyState = 3
+      },
+      send(raw) {
+        this.messages.push(JSON.parse(raw))
+      },
+    }
+    sockets.push(socket)
+    hall.webSocketMessage(
+      socket,
+      JSON.stringify({
+        type: 'profile',
+        name: 'Guest 7893',
+        browserId,
+        x: 0,
+        z: 10,
+        yaw: 0,
+      }),
+    )
+    return socket
+  }
+  const browserId = crypto.randomUUID()
+  const old = join(browserId)
+  const observer = join(crypto.randomUUID())
+  const replacement = join(browserId)
+  assert.equal(old.code, 4001)
+  assert.equal(hall.active().length, 2)
+  assert.ok(!JSON.stringify(observer.messages).includes(browserId))
+  hall.webSocketClose(old)
+  assert.equal(observer.messages.filter((m) => m.type === 'left').length, 1)
+  replacement.state.lastSeen -= 76000
+  hall.webSocketMessage(observer, JSON.stringify({ type: 'ping' }))
+  assert.deepEqual(hall.active(), [observer])
+  assert.equal(
+    observer.messages.findLast((m) => m.type === 'left').id,
+    replacement.state.id,
+  )
+  console.log(
+    'Duplicate sessions, identical guest names and stale connection cleanup passed',
+  )
+}
 
 const rooms = plan(samples)
 assert.equal(rooms.length, 4)
@@ -60,7 +119,10 @@ const browser = await chromium.launch({
   ],
 })
 try {
-  const page = await browser.newPage({ viewport: { width: 1200, height: 760 } })
+  const context = await browser.newContext({
+    viewport: { width: 1200, height: 760 },
+  })
+  const page = await context.newPage()
   page.setDefaultTimeout(22000)
   const presence = []
   page.on('websocket', (socket) => {
@@ -162,6 +224,18 @@ try {
     await p.waitForSelector('.visitors', { state: 'hidden' })
   }
   await customize(page, 'Mika', 2, 'Headset', 'Man')
+  const duplicate = await context.newPage()
+  await duplicate.goto(base)
+  await duplicate.click('#enter')
+  await duplicate.waitForSelector('#visitors:has-text("1 here")')
+  await page.waitForSelector('#gallery', { state: 'detached' })
+  await page.bringToFront()
+  await page.click('#enter')
+  await page.waitForSelector('#visitors:has-text("1 here")')
+  await duplicate.waitForSelector('#gallery', { state: 'detached' })
+  await duplicate.close()
+  await page.waitForSelector('canvas[data-ready]')
+  console.log('Same-browser tab takeover passed')
   await page.keyboard.down('w')
   await page.keyboard.down('a')
   await page.waitForSelector('#sit')

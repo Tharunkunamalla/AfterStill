@@ -427,7 +427,7 @@ export default function Museum({ items, open, leave, paused, focus }) {
       localStorage.setItem('afterstill.view', view)
     } catch {}
   }, [selectView, view])
-  const session = useVisitors(camera.position)
+  const session = useVisitors(camera.position, () => leave('replaced'))
   const { seat } = session
   useEffect(() => {
     if (paused && seat) session.stand()

@@ -33,7 +33,9 @@ function defaults() {
   return fallback
 }
 
-export function useVisitors(start) {
+export function useVisitors(start, onReplaced) {
+  const replaced = useRef(onReplaced)
+  replaced.current = onReplaced
   const [profile, setProfile] = useState(defaults)
   const identity = useRef(profile)
   const [players, setPlayers] = useState([])
@@ -75,7 +77,26 @@ export function useVisitors(start) {
       heartbeat,
       retries = 0
     const others = new Map()
+    const tab = crypto.randomUUID()
+    let browserId = crypto.randomUUID()
+    try {
+      browserId = localStorage.getItem('afterstill.browser') || browserId
+      localStorage.setItem('afterstill.browser', browserId)
+      localStorage.setItem('afterstill.hallTab', tab)
+    } catch {}
+    function superseded() {
+      try {
+        const owner = localStorage.getItem('afterstill.hallTab')
+        return owner && owner !== tab
+      } catch {
+        return false
+      }
+    }
+    function checkOwner(event) {
+      if (event.key === 'afterstill.hallTab' && superseded()) replaced.current()
+    }
     function connect() {
+      if (superseded()) return replaced.current()
       const socket = new WebSocket(
         (location.protocol === 'https:' ? 'wss://' : 'ws://') +
           location.host +
@@ -102,11 +123,13 @@ export function useVisitors(start) {
             )
             if (spot) pose.current.spawn = spot
           }
-          send('profile', { ...pose.current, ...identity.current })
+          send('profile', { ...pose.current, ...identity.current, browserId })
           heartbeat = setInterval(() => {
             if (Date.now() - last > 65000) socket.close()
             else send('ping')
           }, 22000)
+          // Wait for our profile acknowledgement before showing the roster.
+          return
         } else if (msg.type === 'move') {
           const p = others.get(msg.id)
           if (p) Object.assign(p, { x: msg.x, z: msg.z, yaw: msg.yaw })
@@ -115,6 +138,7 @@ export function useVisitors(start) {
           if (msg.player.id === id) {
             setMe(msg.player)
             setStatus('Live')
+            setPlayers([...others.values()])
             return
           }
           others.set(msg.player.id, msg.player)
@@ -125,9 +149,10 @@ export function useVisitors(start) {
         } else return
         setPlayers([...others.values()])
       }
-      socket.onclose = () => {
+      socket.onclose = (event) => {
         clearInterval(heartbeat)
         if (closed) return
+        if (event.code === 4001 || superseded()) return replaced.current()
         setMe(null)
         setPlayers([])
         others.clear()
@@ -138,12 +163,14 @@ export function useVisitors(start) {
     connect()
     const hide = () => ws.current?.close()
     window.addEventListener('pagehide', hide)
+    window.addEventListener('storage', checkOwner)
     return () => {
       closed = true
       clearTimeout(timer)
       clearInterval(heartbeat)
       hide()
       window.removeEventListener('pagehide', hide)
+      window.removeEventListener('storage', checkOwner)
     }
   }, [send])
   return {

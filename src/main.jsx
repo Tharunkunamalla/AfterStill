@@ -451,9 +451,10 @@ function App() {
       notify('Showing sample stories. Reload to retry the archive.'),
     )
   }, [])
-  function leave() {
+  function leave(reason) {
     document.exitPointerLock?.()
     setVisit(null)
+    if (reason === 'replaced') notify('The museum is open in another tab.')
   }
   return (
     <div className={visit ? 'inside' : ''}>

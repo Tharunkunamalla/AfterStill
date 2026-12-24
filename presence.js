@@ -20,11 +20,28 @@ export class Atrium {
   active() {
     return this.ctx.getWebSockets().filter((ws) => ws.readyState === 1)
   }
+  retire(ws, code, reason) {
+    const state = ws.deserializeAttachment()
+    if (state.retired) return
+    ws.serializeAttachment({ id: state.id, player: null, retired: true })
+    if (ws.readyState === 1) ws.close(code, reason)
+    if (state.player) this.broadcast({ type: 'left', id: state.id }, ws)
+  }
+  prune() {
+    const now = Date.now()
+    for (const ws of this.active()) {
+      const state = ws.deserializeAttachment()
+      // Clients ping every 22s, including while seated or standing still.
+      if (now - (state.lastSeen ?? state.start) > 75000)
+        this.retire(ws, 4000, 'Session expired')
+    }
+  }
   broadcast(message, except) {
     const encoded = JSON.stringify(message)
     for (const ws of this.active()) if (ws !== except) ws.send(encoded)
   }
   fetch() {
+    this.prune()
     if (this.active().length >= 40)
       return new Response('Hall full', { status: 503 })
     const [client, socket] = Object.values(new WebSocketPair())
@@ -45,6 +62,8 @@ export class Atrium {
   }
   webSocketMessage(ws, raw) {
     const state = ws.deserializeAttachment()
+    if (state.retired) return
+    state.lastSeen = Date.now()
     if (Date.now() - state.start >= 10000) {
       state.start = Date.now()
       state.messages = 0
@@ -64,6 +83,7 @@ export class Atrium {
     const { id } = state
     let p = state.player
     if (m.type === 'ping') {
+      this.prune()
       send(ws, { type: 'pong' })
       return
     }
@@ -73,6 +93,20 @@ export class Atrium {
       if (!/^[\p{L}\p{N}\p{M} _.\-]{1,20}$/u.test(name)) return
       if (!p) {
         if (!validPose(m)) return
+        // Keep the browser key private to the attachment, never in player data.
+        if (
+          typeof m.browserId === 'string' &&
+          /^[0-9a-f-]{36}$/.test(m.browserId)
+        ) {
+          state.browserId = m.browserId
+          for (const other of this.active()) {
+            if (
+              other !== ws &&
+              other.deserializeAttachment().browserId === state.browserId
+            )
+              this.retire(other, 4001, 'Hall opened in another tab')
+          }
+        }
         p = { id, x: m.x, z: m.z, yaw: m.yaw, seat: null, voice: 'off' }
       }
       Object.assign(p, {
@@ -126,9 +160,7 @@ export class Atrium {
     this.broadcast({ type: 'player', player: p })
   }
   webSocketClose(ws) {
-    const { id } = ws.deserializeAttachment()
-    this.broadcast({ type: 'left', id }, ws)
-    if (ws.readyState < 2) ws.close(1000)
+    this.retire(ws, 1000, 'Left the hall')
   }
   webSocketError(ws) {
     this.webSocketClose(ws)
