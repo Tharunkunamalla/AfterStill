@@ -425,15 +425,26 @@ try {
         .toBuffer(),
     })),
   )
+  assert.equal(await page.locator('[name=country]').count(), 0)
+  await page.route('**/api/country', (route) =>
+    route.fulfill({ json: { country: 'IN' } }),
+  )
   await page.setInputFiles('[name=photo]', uploads)
+  await page.waitForSelector('[name=country] option[value=IN]:checked', {
+    state: 'attached',
+  })
+  await page.selectOption('[name=country]', '')
   await page.getByRole('button', { name: 'Remove color1.webp' }).click()
   assert.equal(await page.locator('.photoTile').count(), 1)
   await page.setInputFiles('[name=photo]', uploads[1])
   assert.equal(await page.locator('.photoTile').count(), 2)
+  assert.equal(await page.inputValue('[name=country]'), '')
+  await page.selectOption('[name=country]', 'JP')
   await page.getByRole('button', { name: 'Publish story' }).click()
   await page.waitForSelector('#reticle.ready')
   await page.mouse.click(195, 422)
   await page.waitForSelector('dialog img')
+  assert.match(await page.innerText('.storyCountry'), /🇯🇵 Japan/i)
   const src = await page.getAttribute('dialog .full', 'src')
   assert.deepEqual(
     await (await page.request.get(new URL(src, page.url()).href)).body(),
@@ -468,6 +479,7 @@ try {
   assert.equal(await archive.locator('.studyThumb').count(), samples.length)
   await snap('index')
   await page.getByRole('button', { name: title }).click()
+  assert.match(await page.innerText('.storyCountry'), /🇯🇵 Japan/i)
   await page.click('#tabComments')
   await page.waitForSelector('article')
   assert.match(await page.innerText('article'), /Visitor.*Test reply/s)

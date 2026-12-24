@@ -6,6 +6,7 @@ import Threshold from './Threshold'
 import ColorStudy from './ColorStudy'
 import HallButton from './HallButton'
 import PhotoPicker from './PhotoPicker'
+import { countries } from './countries'
 import './style.css'
 import './share.css'
 import './exhibit.css'
@@ -94,11 +95,12 @@ function Landing({ open, enter, items, inside }) {
   )
 }
 
-function Form({ save, children, label, ...props }) {
+function Form({ save, children, label, pending = false, ...props }) {
   const [status, setStatus] = useState('')
   const [busy, setBusy] = useState(false)
   async function submit(e) {
     e.preventDefault()
+    if (busy || pending) return
     setBusy(true)
     setStatus('Saving…')
     try {
@@ -115,18 +117,48 @@ function Form({ save, children, label, ...props }) {
     <form {...props} onSubmit={submit}>
       {children}
       <output>{status}</output>
-      <HallButton disabled={busy} className="primary">
+      <HallButton disabled={busy || pending} className="primary">
         {label}
       </HallButton>
     </form>
   )
 }
+const regions = new Intl.DisplayNames(['en'], { type: 'region' })
+const options = countries
+  .map((code) => ({ code, name: regions.of(code) }))
+  .sort((a, b) => a.name.localeCompare(b.name, 'en'))
+function flag(code) {
+  return String.fromCodePoint(
+    ...Array.from(code, (letter) => 127397 + letter.charCodeAt(0)),
+  )
+}
 function Share({ onPublish }) {
   const [photos, setPhotos] = useState([])
+  const [country, setCountry] = useState(null)
+  const hasPhotos = photos.length > 0
+  useEffect(() => {
+    if (!hasPhotos || country !== null) return
+    const controller = new AbortController()
+    const timer = setTimeout(() => controller.abort(), 3500)
+    let active = true
+    fetch('/api/country', { cache: 'no-store', signal: controller.signal })
+      .then((response) => response.json())
+      .then(({ country }) => (countries.includes(country) ? country : ''))
+      .catch(() => '')
+      .then((code) => {
+        if (active) setCountry((current) => current ?? code)
+      })
+    return () => {
+      active = false
+      clearTimeout(timer)
+      controller.abort()
+    }
+  }, [hasPhotos, country])
   const [length, setLength] = useState(0)
   return (
     <Form
       className="composer"
+      pending={hasPhotos && country === null}
       label={
         <>
           Publish story{' '}
@@ -169,7 +201,40 @@ function Share({ onPublish }) {
           ></textarea>
         </label>
       </div>
-      <PhotoPicker photos={photos} setPhotos={setPhotos} />
+      <div className="photoColumn">
+        <PhotoPicker photos={photos} setPhotos={setPhotos} />
+        {hasPhotos && (
+          <div className="countryField">
+            <label>
+              Photo country
+              <select
+                name="country"
+                value={country ?? 'pending'}
+                onChange={(e) => setCountry(e.target.value)}
+              >
+                {country === null && (
+                  <option value="pending" disabled>
+                    Checking…
+                  </option>
+                )}
+                <option value="">Hide country</option>
+                {options.map(({ code, name }) => (
+                  <option key={code} value={code}>
+                    {flag(code)} {name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <small>
+              {country === null
+                ? 'Checking your network country…'
+                : country
+                  ? 'Public with this story. Suggested from your network.'
+                  : 'No country will be shown.'}
+            </small>
+          </div>
+        )}
+      </div>
       <details>
         <summary>
           <svg aria-hidden="true" viewBox="0 0 24 24">
@@ -390,7 +455,13 @@ function Story({ item }) {
           tabIndex={0}
         >
           <small>
-            ✦　
+            {item.country ? (
+              <span className="storyCountry">
+                {flag(item.country)} {regions.of(item.country)} ·{' '}
+              </span>
+            ) : (
+              '✦　'
+            )}
             {item.sample
               ? 'Sample fiction'
               : 'Shared ' +

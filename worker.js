@@ -1,8 +1,10 @@
+import { countries } from './src/countries.js'
 export { Atrium } from './presence.js'
 export { Bench } from './bench.js'
 function expand(row) {
   if (row.preview?.startsWith('[')) {
     row.photos = JSON.parse(row.preview)
+    row.country = row.photos[0].country || null
     row.preview = row.photos[0].preview
   }
   return row
@@ -46,6 +48,15 @@ function field(data, key, limit, required = false) {
 async function handle(request, { DB, PHOTOS, WRITES, BENCHES, HALL }) {
   const url = new URL(request.url)
   const [, , action, id] = url.pathname.split('/')
+  if (action === 'country' && request.method === 'GET') {
+    const code = request.cf?.country || request.headers.get('CF-IPCountry')
+    return json(
+      { country: countries.includes(code) ? code : '' },
+      {
+        headers: { 'Cache-Control': 'private, no-store' },
+      },
+    )
+  }
   if (action === 'presence') {
     if (
       request.headers.get('Origin') !== url.origin ||
@@ -156,6 +167,8 @@ async function handle(request, { DB, PHOTOS, WRITES, BENCHES, HALL }) {
       if (handle) socials[key] = handle
     }
     const files = data.getAll('photo').filter((file) => file.size)
+    const country = files.length ? field(data, 'country', 2) : ''
+    if (country && !countries.includes(country)) bad('Choose a valid country.')
     const thumbs = data.getAll('preview')
     if (files.length > 6 || files.reduce((n, f) => n + f.size, 0) > 25165824)
       bad('Use up to six photos, 24 MB total.')
@@ -189,8 +202,12 @@ async function handle(request, { DB, PHOTOS, WRITES, BENCHES, HALL }) {
         })
         saved.push({ id, preview })
       }
+      // One public country per story, stored with its first photo in D1.
+      if (country) saved[0].country = country
       const preview =
-        saved.length > 1 ? JSON.stringify(saved) : saved[0]?.preview || null
+        saved.length > 1 || country
+          ? JSON.stringify(saved)
+          : saved[0]?.preview || null
       return json(
         expand(
           await DB.prepare(
