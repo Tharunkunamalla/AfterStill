@@ -370,11 +370,12 @@ function Modal({ value, close, onPublish }) {
               hall can see each other, but only people who join the same bench
               chat can hear you. Sit at a bench to join an optional public voice
               conversation. Walk with WASD, then click the floor to capture the
-              mouse and look around. Scroll up to see through your avatar’s
-              eyes, or scroll down to pull back. Press V to switch views and
-              Escape to release the pointer. On touchscreens use the joystick,
-              drag to look and pinch to zoom. Approach a frame and click it to
-              read its story and leave a comment.
+              mouse and look around. Choose First person or Third person in the
+              upper right. Scroll up to see through your avatar’s eyes, or
+              scroll down to pull back. Press V to switch views and Escape to
+              release the pointer. On touchscreens use the joystick, drag to
+              look and pinch to zoom. Approach a frame and click it to read its
+              story and leave a comment.
             </p>
             <p>
               Share a memory without a name, or sign it and add your socials.

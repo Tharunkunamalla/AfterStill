@@ -2,13 +2,14 @@ import {
   Component,
   Suspense,
   useState,
+  useCallback,
   useMemo,
   useEffect,
   useRef,
 } from 'react'
 import { Canvas, useThree, useFrame } from '@react-three/fiber'
 import * as T from 'three'
-import { plan, roomAt, move, nearby, benches } from './layout'
+import { plan, roomAt, move, nearby, benchSpot } from './layout'
 import { createRig, barriers, follow, defaultZoom, scrollZoom } from './camera'
 import { Architecture } from './Architecture'
 
@@ -26,6 +27,8 @@ class Boundary extends Component {
 }
 
 function Controller({
+  selectView,
+  slot,
   rig,
   pose,
   rooms,
@@ -53,9 +56,7 @@ function Controller({
   const velocity = useRef(new T.Vector2())
   const closest = useRef(null)
   useEffect(() => {
-    if (seat)
-      camera.rotation.set(-0.19, (-Math.sign(seat.x) * Math.PI) / 2, 0, 'YXZ')
-    else follow(camera, rig, boxes, 0)
+    if (!seat) follow(camera, rig, boxes, 0)
     velocity.current.set(0, 0)
   }, [seat, camera, rig, boxes])
   function sit(b) {
@@ -120,6 +121,21 @@ function Controller({
     return () => document.removeEventListener('pointerlockchange', sync)
   }, [screen, onLock])
   useEffect(() => {
+    if (paused) return
+    function toggle(e) {
+      if (
+        e.code === 'KeyV' &&
+        !e.repeat &&
+        !e.ctrlKey &&
+        !e.metaKey &&
+        !e.altKey
+      )
+        selectView(rig.zoom === 0 ? 'third' : 'first')
+    }
+    window.addEventListener('keydown', toggle)
+    return () => window.removeEventListener('keydown', toggle)
+  }, [paused, rig, selectView])
+  useEffect(() => {
     if (paused || seat) {
       velocity.current.set(0, 0)
       keys.current.clear()
@@ -137,6 +153,7 @@ function Controller({
       e.preventDefault()
       const units = e.deltaMode === 1 ? 30 : e.deltaMode === 2 ? 600 : 1
       scrollZoom(rig, -e.deltaY * units * 0.008)
+      selectView(rig.zoom === 0 ? 'first' : 'third')
     }
     const reset = () => {
       keys.current.clear()
@@ -146,10 +163,6 @@ function Controller({
     }
     function down(e) {
       if (e.repeat) return
-      if (e.code === 'KeyV') {
-        rig.zoom = rig.zoom > 0 ? 0 : defaultZoom
-        return
-      }
       if (e.code === 'KeyF') {
         sit(nearby(rig.position))
         return
@@ -186,6 +199,7 @@ function Controller({
         if (fingers.size >= 2) {
           const next = span()
           scrollZoom(rig, (next - pinch) * 0.024)
+          selectView(rig.zoom === 0 ? 'first' : 'third')
           pinch = next
           return
         }
@@ -240,17 +254,29 @@ function Controller({
         node.removeEventListener(event, fn),
       )
     }
-  }, [rooms, paused, screen, seat])
+  }, [rooms, paused, screen, seat, selectView, rig])
   useFrame((_, delta) => {
     if (paused) return
     const dt = Math.min(0.08, delta)
     if (seat) {
-      const goal = new T.Vector3(
-        seat.x - Math.sign(seat.x) * (size.width < size.height ? 5.6 : 3.8),
-        1.66,
-        seat.z,
+      const first = rig.zoom === 0
+      const spot = benchSpot(seat, slot)
+      screen.dataset.view = first ? 'first' : 'third'
+      camera.rotation.set(
+        first ? 0 : -0.19,
+        first ? spot.yaw : -spot.yaw,
+        0,
+        'YXZ',
       )
-      camera.position.lerp(goal, 1 - Math.exp(-10 * dt))
+      const goal = first
+        ? new T.Vector3(spot.x, 1.48, spot.z)
+        : new T.Vector3(
+            seat.x - Math.sign(seat.x) * (size.width < size.height ? 5.6 : 3.8),
+            1.66,
+            seat.z,
+          )
+      if (first) camera.position.copy(goal)
+      else camera.position.lerp(goal, 1 - Math.exp(-10 * dt))
       if (camera.position.distanceTo(goal) > 0.01) invalidate()
       return
     }
@@ -374,6 +400,28 @@ export default function Museum({ items, open, leave, paused, focus }) {
     [],
   )
   const rig = useMemo(() => createRig(camera.position), [camera])
+  const [view, setView] = useState(() => {
+    try {
+      return localStorage.getItem('afterstill.view') === 'first'
+        ? 'first'
+        : 'third'
+    } catch {
+      return 'third'
+    }
+  })
+  const selectView = useCallback(
+    (mode) => {
+      rig.zoom = mode === 'first' ? 0 : rig.zoom || defaultZoom
+      setView(mode)
+    },
+    [rig],
+  )
+  useEffect(() => {
+    selectView(view)
+    try {
+      localStorage.setItem('afterstill.view', view)
+    } catch {}
+  }, [selectView, view])
   const session = useVisitors(camera.position)
   const { seat } = session
   useEffect(() => {
@@ -414,6 +462,8 @@ export default function Museum({ items, open, leave, paused, focus }) {
           <Suspense fallback={null}>
             <Architecture rooms={rooms} rig={rig} />
             <Controller
+              selectView={selectView}
+              slot={session.me?.slot}
               rig={rig}
               pose={session.pose}
               rooms={rooms}
@@ -431,6 +481,25 @@ export default function Museum({ items, open, leave, paused, focus }) {
             <Crowd rig={rig} session={session} />
           </Suspense>
         </Canvas>
+        {!list && (
+          <div
+            className="glass viewSelector"
+            role="group"
+            aria-label="Camera view"
+          >
+            {['first', 'third'].map((mode) => (
+              <button
+                key={mode}
+                type="button"
+                aria-pressed={view === mode}
+                onClick={() => selectView(mode)}
+              >
+                {mode === 'first' ? 'First person' : 'Third person'}
+              </button>
+            ))}
+            {locked && <kbd>V</kbd>}
+          </div>
+        )}
         {seat ? (
           <Voice seat={seat} stand={session.stand} onVoice={session.voice} />
         ) : list ? (

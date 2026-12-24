@@ -97,6 +97,17 @@ try {
   assert.equal(photos.length, 0)
   await page.click('#enter')
   await page.waitForSelector('canvas')
+  async function chooseView(page, mode) {
+    const button = page.getByRole('button', {
+      name: mode === 'first' ? 'First person' : 'Third person',
+      exact: true,
+    })
+    await button.click()
+    await page.waitForSelector('canvas[data-view=' + mode + ']')
+    assert.equal(await button.getAttribute('aria-pressed'), 'true')
+  }
+  await chooseView(page, 'first')
+  await chooseView(page, 'third')
   await snap('gallery')
   assert.equal(photos.length, 0)
   await page.mouse.click(600, 380)
@@ -104,6 +115,10 @@ try {
   await page.waitForSelector('canvas[data-view=third]')
   await page.mouse.wheel(0, -720)
   await page.waitForSelector('canvas[data-view=first]')
+  assert.equal(
+    await page.locator('.viewSelector [aria-pressed=true]').innerText(),
+    'First person',
+  )
   await snap('eyeView')
   await page.mouse.wheel(0, 500)
   await page.waitForSelector('canvas[data-view=third]')
@@ -144,6 +159,8 @@ try {
   await page.keyboard.up('a')
   await page.keyboard.up('w')
   await page.keyboard.press('f')
+  await chooseView(page, 'first')
+  await chooseView(page, 'third')
   await page.click('.voice .primary')
   await page.waitForSelector('.voice:has-text("Waiting for visitors")')
   const guest = await browser.newPage({ viewport: { width: 700, height: 460 } })
@@ -236,6 +253,8 @@ try {
   await snap('phone')
   await page.click('#enter')
   await page.waitForSelector('#stick')
+  await chooseView(page, 'first')
+  await chooseView(page, 'third')
   await snap('mobileRoom')
   await page.click('#exit')
   const title = 'Photo ' + Date.now()

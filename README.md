@@ -6,7 +6,7 @@ A multiplayer 3D museum of memories, confessions, photographs and unfinished dre
 
 ## Visiting
 
-- Start in third person. Scroll up to zoom into first person and down to pull back, or press V to toggle. On touchscreens, pinch to zoom. The camera pulls in near walls and restores your selected distance when clear.
+- Choose First person or Third person in the upper right, including while seated. The browser remembers your choice. New visitors start in third person. Scroll up to zoom into first person and down to pull back, or press V to toggle. On touchscreens, pinch to zoom. The camera pulls in near walls and restores your selected distance when clear.
 - Walk with WASD. Hold Shift to walk faster. Arrow keys move forward, backward and turn.
 - Click the floor to capture the mouse, then move it to look around. Escape releases the pointer. Dragging also turns the camera.
 - Approach a photograph and click it to read and comment. With the pointer locked, aim the dot and click or press E.

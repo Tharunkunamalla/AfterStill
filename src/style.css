@@ -1032,3 +1032,56 @@ article p {
     width: min(400px, 66vw);
   }
 }
+.viewSelector {
+  position: absolute;
+  z-index: 3;
+  top: calc(4vh + 60px);
+  right: 4%;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 4px;
+  background: #191329c9;
+}
+.viewSelector button {
+  padding: 9px 14px;
+  border-radius: 50px;
+  font-weight: 550;
+  font-size: 13px;
+}
+.viewSelector button:hover {
+  transform: none;
+  background: #fff2;
+}
+.viewSelector button[aria-pressed='true'] {
+  background: #fff;
+  color: #251832;
+}
+.viewSelector kbd {
+  margin: 0 8px;
+  border: var(--line);
+  padding: 2px 5px;
+  border-radius: 5px;
+}
+@media (max-width: 760px) {
+  .viewSelector {
+    top: calc(3vh + 52px);
+    right: 5%;
+    padding: 3px;
+  }
+  .viewSelector button {
+    font-size: 12px;
+    padding: 9px 10px;
+  }
+}
+@media (max-width: 360px) {
+  .viewSelector button {
+    font-size: 11px;
+    padding: 9px 6px;
+  }
+}
+@media (max-height: 540px) {
+  .viewSelector {
+    top: 16%;
+  }
+}
