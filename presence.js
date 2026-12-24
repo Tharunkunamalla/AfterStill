@@ -18,14 +18,24 @@ export class Atrium {
     this.ctx = ctx
   }
   active() {
-    return this.ctx.getWebSockets().filter((ws) => ws.readyState === 1)
+    return this.ctx.getWebSockets('visitor').filter((ws) => ws.readyState === 1)
+  }
+  counts() {
+    return { online: this.active().filter((ws) => current(ws)).length }
+  }
+  updateLanding(message = this.counts()) {
+    for (const observer of this.ctx.getWebSockets('stats'))
+      send(observer, message)
   }
   retire(ws, code, reason) {
     const state = ws.deserializeAttachment()
     if (state.retired) return
     ws.serializeAttachment({ id: state.id, player: null, retired: true })
     if (ws.readyState === 1) ws.close(code, reason)
-    if (state.player) this.broadcast({ type: 'left', id: state.id }, ws)
+    if (state.player) {
+      this.broadcast({ type: 'left', id: state.id }, ws)
+      this.updateLanding()
+    }
   }
   prune() {
     const now = Date.now()
@@ -40,12 +50,24 @@ export class Atrium {
     const encoded = JSON.stringify(message)
     for (const ws of this.active()) if (ws !== except) ws.send(encoded)
   }
-  fetch() {
+  fetch(request) {
+    const path = new URL(request.url).pathname
+    if (path === '/published') {
+      this.updateLanding({ refresh: true })
+      return new Response(null, { status: 204 })
+    }
     this.prune()
+    if (path === '/api/stats') {
+      const pair = new WebSocketPair()
+      this.ctx.acceptWebSocket(pair[1], ['stats'])
+      pair[1].serializeAttachment({ observer: true })
+      send(pair[1], this.counts())
+      return new Response(null, { status: 101, webSocket: pair[0] })
+    }
     if (this.active().length >= 40)
       return new Response('Hall full', { status: 503 })
     const [client, socket] = Object.values(new WebSocketPair())
-    this.ctx.acceptWebSocket(socket)
+    this.ctx.acceptWebSocket(socket, ['visitor'])
     const id = crypto.randomUUID()
     socket.serializeAttachment({
       id,
@@ -63,6 +85,12 @@ export class Atrium {
   webSocketMessage(ws, raw) {
     const state = ws.deserializeAttachment()
     if (state.retired) return
+    if (state.observer) {
+      if (raw !== 'ping') return ws.close(1008, 'Read only')
+      this.prune()
+      send(ws, this.counts())
+      return
+    }
     state.lastSeen = Date.now()
     if (Date.now() - state.start >= 10000) {
       state.start = Date.now()
@@ -158,6 +186,11 @@ export class Atrium {
     state.player = p
     ws.serializeAttachment(state)
     this.broadcast({ type: 'player', player: p })
+    if (!state.joined) {
+      state.joined = true
+      ws.serializeAttachment(state)
+      this.updateLanding()
+    }
   }
   webSocketClose(ws) {
     this.retire(ws, 1000, 'Left the hall')

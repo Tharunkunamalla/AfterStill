@@ -57,7 +57,7 @@ async function handle(request, { DB, PHOTOS, WRITES, BENCHES, HALL }) {
       },
     )
   }
-  if (action === 'presence') {
+  if (action === 'presence' || url.pathname === '/api/stats') {
     if (
       request.headers.get('Origin') !== url.origin ||
       request.headers.get('Upgrade')?.toLowerCase() !== 'websocket'
@@ -208,24 +208,31 @@ async function handle(request, { DB, PHOTOS, WRITES, BENCHES, HALL }) {
         saved.length > 1 || country
           ? JSON.stringify(saved)
           : saved[0]?.preview || null
-      return json(
-        expand(
-          await DB.prepare(
-            'INSERT INTO exhibits VALUES(?,?,?,?,?,?,?,?) RETURNING *',
+      const created = expand(
+        await DB.prepare(
+          'INSERT INTO exhibits VALUES(?,?,?,?,?,?,?,?) RETURNING *',
+        )
+          .bind(
+            key,
+            title,
+            story,
+            kind,
+            author,
+            JSON.stringify(socials),
+            preview,
+            Date.now(),
           )
-            .bind(
-              key,
-              title,
-              story,
-              kind,
-              author,
-              JSON.stringify(socials),
-              preview,
-              Date.now(),
-            )
-            .first(),
-        ),
+          .first(),
       )
+      // Notification failure must never roll back a committed upload.
+      try {
+        await HALL.get(HALL.idFromName('museum')).fetch(
+          'https://hall/published',
+        )
+      } catch (error) {
+        console.warn('Landing refresh failed', error.message)
+      }
+      return json(created)
     } catch (error) {
       await Promise.allSettled(saved.map((photo) => PHOTOS.delete(photo.id)))
       throw error

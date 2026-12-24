@@ -18,7 +18,72 @@ const optics = {
   frostMix: 0.55,
 }
 
-function Landing({ open, enter, items, inside }) {
+function LiveCounts({ items, ready, refresh }) {
+  const [online, setOnline] = useState(null)
+  useEffect(() => {
+    let socket,
+      retry,
+      heartbeat,
+      closed = false,
+      attempt = 0
+    function connect() {
+      const ws = new WebSocket(
+        (location.protocol === 'https:' ? 'wss://' : 'ws://') +
+          location.host +
+          '/api/stats',
+      )
+      socket = ws
+      let last = Date.now(),
+        first = true
+      ws.onmessage = ({ data }) => {
+        if (closed) return
+        last = Date.now()
+        const msg = JSON.parse(data)
+        if (Number.isInteger(msg.online)) setOnline(msg.online)
+        if (first || msg.refresh) refresh((n) => n + 1)
+        first = false
+        attempt = 0
+      }
+      heartbeat = setInterval(() => {
+        if (Date.now() - last > 65000) ws.close()
+        else if (ws.readyState === 1) ws.send('ping')
+      }, 25000)
+      ws.onclose = () => {
+        clearInterval(heartbeat)
+        if (closed) return
+        setOnline(null)
+        retry = setTimeout(connect, Math.min(30000, 1000 * 2 ** attempt++))
+      }
+    }
+    connect()
+    return () => {
+      closed = true
+      clearInterval(heartbeat)
+      clearTimeout(retry)
+      socket.close()
+    }
+  }, [refresh])
+  const photos = items.reduce(
+    (total, item) => total + (item.photos?.length ?? Number(!!item.preview)),
+    0,
+  )
+  return (
+    <div className="liveCounts" role="status" aria-label="Museum activity">
+      <span title="Visitors inside the museum">
+        <span className={'signal' + (online === null ? ' pending' : '')} />
+        <b>{online ?? '–'}</b> online
+      </span>
+      <span>
+        <b>{ready ? photos : '–'}</b>{' '}
+        {ready && photos === 1 ? 'photo' : 'photos'}
+      </span>
+      <span title="All stories, including sample fiction">
+        <b>{ready ? items.length : '–'}</b> stories
+      </span>
+    </div>
+  )
+}
+function Landing({ open, enter, items, inside, ready, refresh }) {
   function move(e) {
     if (
       inside ||
@@ -53,6 +118,9 @@ function Landing({ open, enter, items, inside }) {
             <path d="M3 12h17m-7-7 7 7-7 7" />
           </svg>
         </button>
+        {!inside && (
+          <LiveCounts items={items} ready={ready} refresh={refresh} />
+        )}
       </section>
       <footer>
         <div>
@@ -585,6 +653,8 @@ function Modal({ value, close, onPublish }) {
   )
 }
 function App() {
+  const [ready, setReady] = useState(false)
+  const [revision, refresh] = useState(0)
   const [visit, setVisit] = useState(null)
   const [items, setItems] = useState(samples)
   const [modal, setModal] = useState(null)
@@ -595,13 +665,16 @@ function App() {
     return () => clearTimeout(timer)
   }, [notice])
   useEffect(() => {
+    let cancelled = false
     async function load() {
       const rows = []
       for (let offset = 0; ; offset += 24) {
         const page = await api('stories?offset=' + offset)
+        if (cancelled) return
         rows.push(...page)
         if (page.length < 24) break
       }
+      setReady(true)
       setItems((prev) => [
         ...new Map(
           [...prev.filter((i) => !i.sample), ...rows, ...samples].map((i) => [
@@ -611,10 +684,18 @@ function App() {
         ).values(),
       ])
     }
-    load().catch(() =>
-      notify('Showing sample stories. Reload to retry the archive.'),
+    const timer = setTimeout(
+      () =>
+        load().catch(() => {
+          if (!cancelled) notify('Could not refresh stories. Please try again.')
+        }),
+      revision === 0 ? 450 : 0,
     )
-  }, [])
+    return () => {
+      cancelled = true
+      clearTimeout(timer)
+    }
+  }, [revision])
   function leave(reason) {
     document.exitPointerLock?.()
     setVisit(null)
@@ -650,6 +731,8 @@ function App() {
         </nav>
       </header>
       <Landing
+        ready={ready}
+        refresh={refresh}
         inside={!!visit}
         open={setModal}
         enter={() => setVisit({})}

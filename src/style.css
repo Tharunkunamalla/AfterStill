@@ -1067,3 +1067,59 @@ dialog .primary[data-glass-host] {
     top: 16%;
   }
 }
+.liveCounts {
+  margin-top: clamp(16px, 3.2vh, 36px);
+  display: flex;
+  width: max-content;
+  align-items: center;
+  font-size: 14px;
+  color: #e4e8ff;
+  text-shadow: 0 2px 6px #090825;
+  font-variant-numeric: tabular-nums;
+}
+.liveCounts > span {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.liveCounts > span + span {
+  border-left: 1px solid #ffffff55;
+  margin-left: 16px;
+  padding-left: 16px;
+}
+.liveCounts b {
+  color: white;
+  font-weight: 650;
+}
+.signal {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #72f4db;
+  box-shadow:
+    0 0 0 4px #72f4db20,
+    0 0 12px #72f4db99;
+  margin: 0 6px 0 4px;
+}
+.signal.pending {
+  background: #aab0c4;
+  box-shadow: none;
+}
+@media (max-aspect-ratio: 94/100) {
+  .liveCounts {
+    margin: 16px auto 0;
+  }
+  #landing .hero {
+    top: 30%;
+  }
+}
+@media (max-width: 720px), (max-height: 540px) {
+  .liveCounts {
+    font-size: 12px;
+    margin-top: 13px;
+  }
+  .liveCounts > span + span {
+    padding-left: 9px;
+    margin-left: 9px;
+  }
+}

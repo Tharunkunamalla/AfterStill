@@ -10,7 +10,9 @@ import { Atrium } from './presence.js'
 // Exercise a reconnect that arrives before the original socket has closed.
 {
   const sockets = []
-  const hall = new Atrium({ getWebSockets: () => sockets })
+  const hall = new Atrium({
+    getWebSockets: (tag) => (tag === 'visitor' ? sockets : []),
+  })
   function join(browserId) {
     const socket = {
       readyState: 1,
@@ -166,6 +168,20 @@ try {
     }
   })
   await page.goto(base, { waitUntil: 'networkidle' })
+  const watcher = await context.newPage()
+  await watcher.goto(base)
+  const online = (n) =>
+    watcher
+      .waitForSelector('.liveCounts b:first-child', { state: 'attached' })
+      .then(() =>
+        watcher.waitForFunction(
+          (n) =>
+            document.querySelector('.liveCounts b')?.textContent === String(n),
+          n,
+        ),
+      )
+  await online(0)
+  await page.bringToFront()
   const snap = async (name) => {
     await page.waitForTimeout(1200)
     if (process.env.SNAP)
@@ -306,6 +322,7 @@ try {
   await guest.waitForSelector('#visitors:has-text("2 here")')
   await customize(guest, 'River', 1, 'Beanie', 'Woman')
   await page.waitForSelector('#visitors:has-text("2 here")')
+  await online(2)
   await guest.keyboard.down('w')
   await guest.keyboard.down('a')
   await guest.waitForSelector('#sit').catch(async (e) => {
@@ -379,6 +396,7 @@ try {
   await guest.getByText('Stand up').click()
   await page.waitForSelector('.voice:has-text("Waiting for visitors")')
   await guest.close()
+  await online(1)
   await page.waitForSelector('#visitors:has-text("1 here")')
   assert.ok(presence.some((m) => m.type === 'left' && m.id === river.id))
   await page.getByText('Stand up').click()
@@ -441,6 +459,9 @@ try {
   assert.equal(await page.inputValue('[name=country]'), '')
   await page.selectOption('[name=country]', 'JP')
   await page.getByRole('button', { name: 'Publish story' }).click()
+  await watcher.waitForSelector('.liveCounts:has-text("2 photos")')
+  await watcher.waitForSelector('.liveCounts:has-text("13 stories")')
+  await watcher.close()
   await page.waitForSelector('#reticle.ready')
   await page.mouse.click(195, 422)
   await page.waitForSelector('dialog img')
