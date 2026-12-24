@@ -7,6 +7,8 @@ export default function HallButton({ children, ...props }) {
       <GlassLayer
         key={String(props['aria-pressed'] ?? props['aria-selected'])}
         material="tinted"
+        swell={false}
+        flash={0.85}
         pull={false}
       />
       {children}

@@ -1,4 +1,4 @@
-import { categories } from './data.js'
+const wallTints = ['#52405e', '#343757', '#693e48', '#47355f']
 export const front = 18,
   width = 15,
   pitch = 12
@@ -10,19 +10,40 @@ export const benches = [-1, 1, -1, 1].map((side, i) => ({
 }))
 export function plan(items) {
   const rooms = []
-  for (const [kind, name, tint] of categories) {
-    const collection = items.filter((i) => i.kind === kind)
-    for (let i = 0; i < collection.length; i += 3) {
+  // The feed is newest first. Fill both entrance walls before moving back.
+  const ordered = [
+    ...items.filter((item) => item.preview && !item.sample),
+    ...items.filter((item) => !item.preview && !item.sample),
+    ...items.filter((item) => item.sample),
+  ]
+  for (let start = 0; start < ordered.length; start += 6) {
+    const group = ordered.slice(start, start + 6)
+    // Random UUIDs choose from unoccupied frames identically for every client.
+    for (let i = 0; i < group.length; i++) {
+      const item = ordered[start + i]
+      if (item.sample) break
+      const offset = parseInt(item.id.slice(0, 8), 16) || 0
+      const j = i + (offset % (group.length - i))
+      ;[group[i], group[j]] = [group[j], group[i]]
+    }
+    for (let i = 0; i < group.length; i += 3) {
       const index = rooms.length,
         side = index % 2 ? 1 : -1,
         z = -Math.floor(index / 2) * pitch
-      const works = collection.slice(i, i + 3)
+      const works = group.slice(i, i + 3)
       const frames = works.map((item, k) => ({
         item,
         x: side * (8.8 + (k - (works.length - 1) / 2) * 3.12),
         z: z + 0.33,
       }))
-      rooms.push({ index, z, name, tint, side, works, frames })
+      rooms.push({
+        index,
+        z,
+        tint: wallTints[index % wallTints.length],
+        side,
+        works,
+        frames,
+      })
     }
   }
   return rooms

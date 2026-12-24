@@ -115,9 +115,3 @@ export async function publish(data) {
   }
   return api('stories', data)
 }
-export const categories = [
-  ['Memory', 'Memories', '#52405e'],
-  ['Confession', 'Confessions', '#343757'],
-  ['Photograph', 'Photographs', '#693e48'],
-  ['Unfinished dream', 'Unfinished dreams', '#47355f'],
-]

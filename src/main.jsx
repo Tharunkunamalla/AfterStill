@@ -389,7 +389,17 @@ function Story({ item }) {
           hidden={tab !== 'Story'}
           tabIndex={0}
         >
-          <small>✦　{item.sample ? 'Sample fiction' : item.kind}</small>
+          <small>
+            ✦　
+            {item.sample
+              ? 'Sample fiction'
+              : 'Shared ' +
+                new Date(item.created).toLocaleDateString(undefined, {
+                  day: 'numeric',
+                  month: 'short',
+                  year: 'numeric',
+                })}
+          </small>
           <h2>{item.title}</h2>
           <div className="links">
             <strong>

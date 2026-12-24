@@ -1019,8 +1019,8 @@ dialog .primary[data-glass-host] {
   right: 4%;
   display: flex;
   align-items: center;
-  gap: 2px;
-  padding: 4px;
+  gap: 8px;
+  padding: 6px;
   background: linear-gradient(130deg, #282345bd, #191329ab);
 }
 .viewSelector button {
@@ -1048,11 +1048,12 @@ dialog .primary[data-glass-host] {
   .viewSelector {
     top: calc(3vh + 52px);
     right: 5%;
-    padding: 3px;
+    padding: 5px;
+    gap: 6px;
   }
   .viewSelector button {
     font-size: 12px;
-    padding: 9px 10px;
+    padding: 9px 8px;
   }
 }
 @media (max-width: 360px) {

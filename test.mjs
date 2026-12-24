@@ -66,6 +66,22 @@ import { Atrium } from './presence.js'
 }
 
 const rooms = plan(samples)
+const submissions = Array.from({ length: 8 }, (_, i) => ({
+  id: (i + 4).toString(16).padStart(8, '0') + '-photo',
+  preview: 'tiny',
+}))
+const mixed = [...samples, { id: 'text' }, ...submissions]
+const placed = plan(mixed)
+assert.deepEqual(placed, plan(mixed))
+assert.deepEqual(
+  new Set(placed.slice(0, 2).flatMap((r) => r.works)),
+  new Set(submissions.slice(0, 6)),
+)
+assert.equal(new Set(placed.flatMap((r) => r.works)).size, mixed.length)
+for (let slot = 0; slot < 6; slot++) {
+  const photo = { id: String(slot).padStart(8, '0'), preview: 'tiny' }
+  assert.equal(plan([photo, ...samples]).flatMap((r) => r.works)[slot], photo)
+}
 assert.equal(rooms.length, 4)
 const rig = createRig([0, 1.65, 10.4])
 const camera = new PerspectiveCamera()
