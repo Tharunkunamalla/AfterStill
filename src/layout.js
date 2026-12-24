@@ -1,5 +1,5 @@
 import { categories } from './data.js'
-export const front = 12,
+export const front = 18,
   width = 15,
   pitch = 12
 export const benches = [-1, 1, -1, 1].map((side, i) => ({

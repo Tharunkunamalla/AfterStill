@@ -22,7 +22,7 @@ function Head({ style, skin, coat, speaking }) {
       <Shape p={[0, 0, 0]} s={[0.434, 0.44, 0.418]} c={skin} />
       <Shape
         p={[0, 0.157, -0.028]}
-        s={[0.47, 0.222, style === 0 ? 0.42 : 0.47]}
+        s={[0.47, style === 0 ? 0.142 : 0.222, style === 0 ? 0.42 : 0.47]}
         c={hair}
       />
       <Shape
@@ -148,7 +148,7 @@ function Label({ player, tag }) {
   )
 }
 
-function Visitor({ player }) {
+function Visitor({ player, rig }) {
   const root = useRef(),
     body = useRef(),
     tag = useRef(),
@@ -165,27 +165,27 @@ function Visitor({ player }) {
   useFrame(({ camera, clock }, delta) => {
     const dt = Math.min(delta, 0.12)
     const group = root.current
-    const d = Math.hypot(
-      player.x - group.position.x,
-      player.z - group.position.z,
-    )
-    const blend = d > 6 ? 1 : 1 - Math.exp(-12 * dt)
-    group.position.x += (player.x - group.position.x) * blend
-    group.position.z += (player.z - group.position.z) * blend
+    const pos = rig ? rig.position : player
+    const d = Math.hypot(pos.x - group.position.x, pos.z - group.position.z)
+    const blend = rig || d > 6 ? 1 : 1 - Math.exp(-12 * dt)
+    group.position.x += (pos.x - group.position.x) * blend
+    group.position.z += (pos.z - group.position.z) * blend
     const range = camera.position.distanceTo(group.position)
-    group.visible =
-      range < 36 &&
-      Math.hypot(
-        camera.position.x - group.position.x,
-        camera.position.z - group.position.z,
-      ) > 0.48
-    const angle = player.yaw + Math.PI - group.rotation.y
+    group.visible = rig
+      ? rig.showAvatar
+      : range < 36 &&
+        Math.hypot(
+          camera.position.x - group.position.x,
+          camera.position.z - group.position.z,
+        ) > 0.48
+    const angle = (rig ? rig.facing : player.yaw) + Math.PI - group.rotation.y
     group.rotation.y += Math.atan2(Math.sin(angle), Math.cos(angle)) * blend
     if (!group.visible) return
-    const active = !player.seat && d > 0.05
+    const speed = rig ? d / Math.max(dt, 0.001) : d * 10
+    const active = !player.seat && speed > 0.22
     stride.current = T.MathUtils.damp(
       stride.current,
-      active ? Math.min(d * 3, 1) : 0,
+      active ? Math.min(speed * 0.32, 1) : 0,
       13,
       dt,
     )
@@ -214,7 +214,7 @@ function Visitor({ player }) {
     const size = T.MathUtils.clamp(range * 0.35, 1.14, 4.6)
     tag.current.position.y = 2.08 - 0.15 * sit + 0.1 * size
     tag.current.scale.set(size, size * 0.175, 1)
-    tag.current.visible = range < 20
+    tag.current.visible = !rig && range < 20
   })
   return (
     <group ref={root} position={initial} rotation-y={heading}>
@@ -287,32 +287,41 @@ function Visitor({ player }) {
   )
 }
 
-export function Crowd({ session }) {
+export function Crowd({ session, rig }) {
   const { players, me } = session
   return (
     <>
       {players.map((p) => (
         <Visitor key={p.id} player={p} />
       ))}
-      {me?.seat && <Visitor key={me.id} player={me} />}
+      {me?.seat ? (
+        <Visitor key={me.id} player={me} />
+      ) : (
+        <Visitor
+          key="local"
+          rig={rig}
+          player={{
+            ...session.profile,
+            x: rig.position.x,
+            z: rig.position.z,
+            yaw: rig.facing,
+          }}
+        />
+      )}
     </>
   )
 }
 
 // Keep the network rate independent of the animation frame rate.
-export function PublishPose({ session }) {
+export function PublishPose({ session, rig }) {
   const last = useRef({ t: 0 })
-  useFrame(({ camera }) => {
+  useFrame(() => {
     if (session.seat) return
     const t = performance.now()
     const p = session.pose.current
-    if (p.spawn) {
-      camera.position.set(p.spawn, 1.65, 7.9)
-      delete p.spawn
-    }
-    p.x = +camera.position.x.toFixed(2)
-    p.z = +camera.position.z.toFixed(2)
-    p.yaw = +camera.rotation.y.toFixed(3)
+    p.x = +rig.position.x.toFixed(2)
+    p.z = +rig.position.z.toFixed(2)
+    p.yaw = +rig.facing.toFixed(3)
     const prev = last.current
     if (
       !session.me ||

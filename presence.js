@@ -1,4 +1,4 @@
-import { benchSpot, nearby } from './src/layout.js'
+import { benchSpot, front, nearby } from './src/layout.js'
 
 // The room only retains active sockets. Attachments survive Durable Object hibernation.
 const send = (socket, message) => {
@@ -7,7 +7,7 @@ const send = (socket, message) => {
 const validPose = (p) =>
   [p.x, p.z, p.yaw].every(Number.isFinite) &&
   Math.abs(p.x) <= 15 &&
-  p.z <= 12 &&
+  p.z <= front &&
   p.z >= -50000
 const current = (ws) => ws.deserializeAttachment().player
 const color = (value, count) =>

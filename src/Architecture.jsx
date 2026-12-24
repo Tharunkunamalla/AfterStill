@@ -188,12 +188,12 @@ function Sign({ title, sub, width = 2, height = 0.5, p, rotation = 0 }) {
   )
   return <Panel p={p} s={[width, height]} map={map} rotation={rotation} alpha />
 }
-function Photo({ item, x, z }) {
+function Photo({ item, x, z, rig }) {
   const [near, setNear] = useState(false)
   const last = useRef(false)
-  useFrame(({ camera }) => {
-    const dist = Math.hypot(camera.position.x - x, camera.position.z - z)
-    const active = camera.position.z > z && dist < (last.current ? 4.6 : 3.8)
+  useFrame(() => {
+    const dist = Math.hypot(rig.position.x - x, rig.position.z - z)
+    const active = rig.position.z > z && dist < (last.current ? 4.6 : 3.8)
     if (active !== last.current) {
       last.current = active
       setNear(active)
@@ -259,7 +259,7 @@ function usePhoto(url, blur) {
   return loaded?.url === url ? loaded : null
 }
 
-function Frame({ item, x, z }) {
+function Frame({ item, x, z, rig }) {
   const mat = useMap(
     () =>
       paint(512, 512, (c, w, h) => {
@@ -305,7 +305,7 @@ function Frame({ item, x, z }) {
       <Panel p={[0, 0, 0.072]} s={[2.035, 2.035]} color="#c89b69" />
       <Panel p={[0, 0, 0.074]} s={[1.995, 1.995]} color="#32232d" />
       <Panel p={[0, 0, 0.078]} s={[1.93, 1.93]} map={mat} />
-      {item?.preview && <Photo item={item} x={x} z={z} />}
+      {item?.preview && <Photo rig={rig} item={item} x={x} z={z} />}
       <Block p={[0, -1.319, 0.018]} s={[1.39, 0.32, 0.04]} color="#251a24" />
       <Sign
         title={item?.title || 'Your story here'}
@@ -411,7 +411,7 @@ function Bench({ b }) {
     </group>
   )
 }
-function Gallery({ room }) {
+function Gallery({ room, rig }) {
   const { side, z, tint, name, index, frames } = room
   const texture = useMap(() => wall(tint), [tint])
   const x = side * 8.8
@@ -460,7 +460,7 @@ function Gallery({ room }) {
         />
       </group>
       {frames.map((f) => (
-        <Frame key={f.item.id} {...f} />
+        <Frame rig={rig} key={f.item.id} {...f} />
       ))}
     </>
   )
@@ -593,7 +593,7 @@ function Atrium({ end, sky }) {
     </>
   )
 }
-export function Architecture({ rooms, index }) {
+export function Architecture({ rooms, rig }) {
   const sky = useLoader(T.TextureLoader, '/lake.webp')
   sky.colorSpace = T.SRGBColorSpace
   const end = back(rooms)
@@ -624,7 +624,7 @@ export function Architecture({ rooms, index }) {
         <Bench key={b.id} b={b} />
       ))}
       {rooms.map((room) => (
-        <Gallery key={room.index} room={room} />
+        <Gallery rig={rig} key={room.index} room={room} />
       ))}
     </>
   )

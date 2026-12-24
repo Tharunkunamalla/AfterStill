@@ -9,6 +9,7 @@ import {
 import { Canvas, useThree, useFrame } from '@react-three/fiber'
 import * as T from 'three'
 import { plan, roomAt, move, nearby, benches } from './layout'
+import { createRig, barriers, follow, defaultZoom, scrollZoom } from './camera'
 import { Architecture } from './Architecture'
 
 import { Visitors, useVisitors } from './Visitors'
@@ -25,6 +26,8 @@ class Boundary extends Component {
 }
 
 function Controller({
+  rig,
+  pose,
   rooms,
   seat,
   onSeat,
@@ -41,6 +44,7 @@ function Controller({
     camera.fov = T.MathUtils.clamp((74 * size.height) / size.width, 74, 87)
     camera.updateProjectionMatrix()
   }, [camera, size])
+  const boxes = useMemo(() => barriers(rooms), [rooms])
   const keys = useRef(new Set())
   const ray = useMemo(() => new T.Raycaster(), [])
   const target = useRef(null)
@@ -48,21 +52,12 @@ function Controller({
   const current = useRef(-1)
   const velocity = useRef(new T.Vector2())
   const closest = useRef(null)
-  const saved = useRef(null)
   useEffect(() => {
-    if (seat) {
-      saved.current = {
-        position: camera.position.clone(),
-        rotation: camera.rotation.clone(),
-      }
-      camera.rotation.set(-0.19, -(Math.sign(seat.x) * Math.PI) / 2, 0, 'YXZ')
-    } else if (saved.current) {
-      camera.position.copy(saved.current.position)
-      camera.rotation.copy(saved.current.rotation)
-      saved.current = null
-    }
+    if (seat)
+      camera.rotation.set(-0.19, (-Math.sign(seat.x) * Math.PI) / 2, 0, 'YXZ')
+    else follow(camera, rig, boxes, 0)
     velocity.current.set(0, 0)
-  }, [seat, camera])
+  }, [seat, camera, rig, boxes])
   function sit(b) {
     if (!b) return
     document.exitPointerLock?.()
@@ -71,13 +66,8 @@ function Controller({
   const motion = useRef(0)
   const screen = gl.domElement
   function look(dx, dy) {
-    camera.rotation.order = 'YXZ'
-    camera.rotation.y -= dx * 0.0027
-    camera.rotation.x = T.MathUtils.clamp(
-      camera.rotation.x - dy * 0.0027,
-      -1.42,
-      1.42,
-    )
+    rig.yaw -= dx * 0.0027
+    rig.pitch = T.MathUtils.clamp(rig.pitch - dy * 0.0027, -1.28, 1.34)
   }
   function pick(point) {
     const pos = new T.Vector2()
@@ -89,8 +79,8 @@ function Controller({
       )
     }
     ray.setFromCamera(pos, camera)
-    const { x, z } = camera.position
-    const bench = nearby(camera.position)
+    const { x, z } = rig.position
+    const bench = nearby(rig.position)
     if (
       bench &&
       ray.ray.intersectsBox(
@@ -136,16 +126,32 @@ function Controller({
       stick.current = [0, 0]
       return
     }
-    let start = null
+    let start = null,
+      pinch = 0
+    const fingers = new Map()
+    const span = () => {
+      const [a, b] = fingers.values()
+      return Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY)
+    }
+    function wheel(e) {
+      e.preventDefault()
+      const units = e.deltaMode === 1 ? 30 : e.deltaMode === 2 ? 600 : 1
+      scrollZoom(rig, -e.deltaY * units * 0.008)
+    }
     const reset = () => {
       keys.current.clear()
       stick.current = [0, 0]
       start = null
+      fingers.clear()
     }
     function down(e) {
       if (e.repeat) return
+      if (e.code === 'KeyV') {
+        rig.zoom = rig.zoom > 0 ? 0 : defaultZoom
+        return
+      }
       if (e.code === 'KeyF') {
-        sit(nearby(camera.position))
+        sit(nearby(rig.position))
         return
       }
       if (e.code === 'KeyE') {
@@ -157,6 +163,15 @@ function Controller({
     const up = (e) => keys.current.delete(e.code)
     function press(e) {
       if (e.button !== 0) return
+      if (e.pointerType === 'touch') {
+        fingers.set(e.pointerId, e)
+        if (fingers.size >= 2) {
+          start = null
+          pinch = span()
+          screen.setPointerCapture(e.pointerId)
+          return
+        }
+      }
       start = { x: e.clientX, y: e.clientY, id: e.pointerId, drag: false }
       if (document.pointerLockElement !== screen)
         screen.setPointerCapture(e.pointerId)
@@ -165,6 +180,15 @@ function Controller({
       if (document.pointerLockElement === screen) {
         look(e.movementX, e.movementY)
         return
+      }
+      if (fingers.has(e.pointerId)) {
+        fingers.set(e.pointerId, e)
+        if (fingers.size >= 2) {
+          const next = span()
+          scrollZoom(rig, (next - pinch) * 0.024)
+          pinch = next
+          return
+        }
       }
       if (e.pointerType === 'mouse') cursor.current = e
       if (!start || start.id !== e.pointerId) return
@@ -178,6 +202,7 @@ function Controller({
       cursor.current = null
     }
     function release(e) {
+      fingers.delete(e.pointerId)
       if (!start || start.id !== e.pointerId) return
       const dragged = start.drag
       start = null
@@ -196,6 +221,7 @@ function Controller({
       cursor.current = null
     }
     const handlers = [
+      [screen, 'wheel', wheel],
       [window, 'keydown', down],
       [window, 'keyup', up],
       [window, 'blur', reset],
@@ -228,6 +254,10 @@ function Controller({
       if (camera.position.distanceTo(goal) > 0.01) invalidate()
       return
     }
+    if (pose.current.spawn) {
+      rig.position.set(pose.current.spawn, 1.65, 7.9)
+      delete pose.current.spawn
+    }
     const key = (code) => Number(keys.current.has(code))
     look((key('ArrowRight') - key('ArrowLeft')) * dt * 640, 0)
     const forward =
@@ -239,8 +269,8 @@ function Controller({
     const sideways = key('KeyD') - key('KeyA') + stick.current[0]
     const length = Math.hypot(forward, sideways)
     const speed = (key('ShiftLeft') ? 6.2 : 3.9) / Math.max(1, length)
-    const s = Math.sin(camera.rotation.y),
-      c = Math.cos(camera.rotation.y)
+    const s = Math.sin(rig.yaw),
+      c = Math.cos(rig.yaw)
     const v = velocity.current
     v.x = T.MathUtils.damp(
       v.x,
@@ -254,25 +284,30 @@ function Controller({
       length ? 10 : 15,
       dt,
     )
-    move(camera.position, v.x * dt, v.y * dt, rooms)
-    const b = nearby(camera.position)
+    move(rig.position, v.x * dt, v.y * dt, rooms)
+    if (rig.zoom === 0) rig.facing = rig.yaw
+    else if (length > 0.08)
+      rig.facing = rig.yaw + Math.atan2(-sideways, forward)
+    const b = nearby(rig.position)
     if (b !== closest.current) {
       closest.current = b
       onNearby(b)
     }
     motion.current += dt * v.length() * 2.3
-    camera.position.y = T.MathUtils.damp(
-      camera.position.y,
+    rig.position.y = T.MathUtils.damp(
+      rig.position.y,
       1.65 + (length ? 0.011 * Math.sin(motion.current) : 0),
       12,
       dt,
     )
-    const index = roomAt(camera.position.x, camera.position.z, rooms)
+    const index = roomAt(rig.position.x, rig.position.z, rooms)
     if (index !== current.current) {
       current.current = index
       onRoom(index)
     }
-    camera.updateMatrixWorld()
+    follow(camera, rig, boxes, dt)
+    const mode = rig.showAvatar ? 'third' : 'first'
+    if (screen.dataset.view !== mode) screen.dataset.view = mode
     const hit = pick(cursor.current)
     if (
       hit?.item.id !== target.current?.item.id ||
@@ -282,7 +317,7 @@ function Controller({
       onAim(hit)
       screen.style.cursor = hit?.near ? 'pointer' : 'grab'
     }
-  })
+  }, -2)
   return null
 }
 function Stick({ stick }) {
@@ -338,6 +373,7 @@ export default function Museum({ items, open, leave, paused, focus }) {
     }),
     [],
   )
+  const rig = useMemo(() => createRig(camera.position), [camera])
   const session = useVisitors(camera.position)
   const { seat } = session
   useEffect(() => {
@@ -376,8 +412,10 @@ export default function Museum({ items, open, leave, paused, focus }) {
           fallback={archive}
         >
           <Suspense fallback={null}>
-            <Architecture rooms={rooms} index={index} />
+            <Architecture rooms={rooms} rig={rig} />
             <Controller
+              rig={rig}
+              pose={session.pose}
               rooms={rooms}
               seat={seat}
               onSeat={session.sit}
@@ -389,8 +427,8 @@ export default function Museum({ items, open, leave, paused, focus }) {
               onAim={setAim}
               onLock={setLocked}
             />
-            <PublishPose session={session} />
-            <Crowd session={session} />
+            <PublishPose rig={rig} session={session} />
+            <Crowd rig={rig} session={session} />
           </Suspense>
         </Canvas>
         {seat ? (
@@ -434,11 +472,9 @@ export default function Museum({ items, open, leave, paused, focus }) {
                     {locked
                       ? 'Mouse to look　 Esc to release'
                       : 'Click to look around'}
-                    {'　'}F near a bench to sit
+                    {'　'}Scroll to zoom
                   </span>
-                  <span className="touch">
-                    Drag to look · Tap a nearby frame
-                  </span>
+                  <span className="touch">Drag to look · Pinch to zoom</span>
                 </>
               )}
             </div>

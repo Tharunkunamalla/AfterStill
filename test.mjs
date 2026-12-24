@@ -2,10 +2,36 @@ import { chromium } from 'playwright'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { move, plan, roomAt, clear } from './src/layout.js'
+import { PerspectiveCamera } from 'three'
+import { createRig, barriers, follow, scrollZoom } from './src/camera.js'
 import { samples } from './src/data.js'
 
 const rooms = plan(samples)
 assert.equal(rooms.length, 4)
+const rig = createRig([0, 1.65, 10.4])
+const camera = new PerspectiveCamera()
+const obstacles = barriers(rooms)
+function settle() {
+  for (let n = 0; n < 70; n++) follow(camera, rig, obstacles, 1 / 60)
+}
+settle()
+assert.ok(rig.showAvatar && camera.position.z > 14)
+scrollZoom(rig, 10)
+settle()
+assert.ok(!rig.showAvatar && camera.position.equals(rig.position))
+scrollZoom(rig, -0.8)
+settle()
+assert.ok(rig.showAvatar)
+scrollZoom(rig, -10)
+rig.position.set(-8, 1.65, -1)
+follow(camera, rig, obstacles, 1 / 60)
+assert.ok(camera.position.z < -0.33 && !rig.showAvatar)
+rig.position.x = 0
+settle()
+assert.ok(rig.showAvatar && camera.position.z > 5)
+assert.deepEqual(rig.position.toArray(), [0, 1.65, -1])
+console.log('Zoom and wall obstruction tests passed')
+const base = 'http://127.0.0.1:' + (process.env.TEST_PORT || 8791)
 assert.equal(rooms.flatMap((r) => r.frames).length, 12)
 for (const r of rooms)
   for (const f of r.frames) assert.ok(clear(f.x, f.z + 2.25, rooms))
@@ -61,7 +87,7 @@ try {
       }
     }
   })
-  await page.goto('http://127.0.0.1:8791', { waitUntil: 'networkidle' })
+  await page.goto(base, { waitUntil: 'networkidle' })
   const snap = async (name) => {
     await page.waitForTimeout(1200)
     if (process.env.SNAP)
@@ -75,6 +101,17 @@ try {
   assert.equal(photos.length, 0)
   await page.mouse.click(600, 380)
   await page.waitForFunction(() => !!document.pointerLockElement)
+  await page.waitForSelector('canvas[data-view=third]')
+  await page.mouse.wheel(0, -720)
+  await page.waitForSelector('canvas[data-view=first]')
+  await snap('eyeView')
+  await page.mouse.wheel(0, 500)
+  await page.waitForSelector('canvas[data-view=third]')
+  await page.keyboard.press('v')
+  await page.waitForSelector('canvas[data-view=first]')
+  await page.keyboard.press('v')
+  await page.waitForSelector('canvas[data-view=third]')
+  assert.equal(photos.length, 0)
   await page.mouse.move(335, 380, { steps: 6 })
   await page.waitForSelector('#instructions:has-text("Move closer")')
   await page.keyboard.down('w')
@@ -111,7 +148,7 @@ try {
   await page.waitForSelector('.voice:has-text("Waiting for visitors")')
   const guest = await browser.newPage({ viewport: { width: 700, height: 460 } })
   guest.setDefaultTimeout(22000)
-  await guest.goto('http://127.0.0.1:8791', { waitUntil: 'networkidle' })
+  await guest.goto(base, { waitUntil: 'networkidle' })
   await guest.click('#enter')
   await guest.waitForSelector('canvas[data-ready]')
   await guest.waitForSelector('#visitors:has-text("2 here")')

@@ -2,10 +2,11 @@
 
 [Visit Afterstill](https://afterstill.tharunkunamalla7-1d0.workers.dev) · [Tharun on GitHub](https://github.com/Tharunkunamalla) · [Buy me a coffee](https://buymeacoffee.com/tharun_0509)
 
-A first-person digital museum of memories, confessions, photographs and unfinished dreams. A central promenade opens onto exhibition walls on both sides. Each wall holds three stories. New work expands the atrium.
+A multiplayer 3D museum of memories, confessions, photographs and unfinished dreams. A central promenade opens onto exhibition walls on both sides. Each wall holds three stories. New work expands the atrium.
 
 ## Visiting
 
+- Start in third person. Scroll up to zoom into first person and down to pull back, or press V to toggle. On touchscreens, pinch to zoom. The camera pulls in near walls and restores your selected distance when clear.
 - Walk with WASD. Hold Shift to walk faster. Arrow keys move forward, backward and turn.
 - Click the floor to capture the mouse, then move it to look around. Escape releases the pointer. Dragging also turns the camera.
 - Approach a photograph and click it to read and comment. With the pointer locked, aim the dot and click or press E.
