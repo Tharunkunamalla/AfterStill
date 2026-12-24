@@ -335,10 +335,8 @@ function Controller({
     const mode = rig.showAvatar ? 'third' : 'first'
     if (screen.dataset.view !== mode) screen.dataset.view = mode
     const hit = pick(cursor.current)
-    if (hit && !hit.near) hit.moving = length > 0 || v.length() > 0.08
     if (
       hit?.item.id !== target.current?.item.id ||
-      hit?.moving !== target.current?.moving ||
       hit?.near !== target.current?.near
     ) {
       target.current = hit
@@ -524,19 +522,18 @@ export default function Museum({ items, open, leave, paused, focus }) {
                 className="glass"
                 onClick={() => session.sit(bench)}
               >
-                <span className="sitKey"><kbd>F</kbd> to sit</span>
+                <span className="sitKey">
+                  <kbd>F</kbd> to sit
+                </span>
                 <span className="sitTap">Tap to sit</span> · {bench.title}
               </button>
             )}
-            <div id="instructions" hidden={aim?.moving}>
+            <div id="instructions" hidden={aim?.near === false}>
               {aim ? (
                 <span>
                   {aim.seat
-                    ? 'Click to sit'
-                    : aim.near
-                      ? 'Click to read'
-                      : 'Move closer'}{' '}
-                  · {aim.item.title}
+                    ? 'Click to sit · ' + aim.item.title
+                    : 'Click to read'}
                 </span>
               ) : (
                 <>

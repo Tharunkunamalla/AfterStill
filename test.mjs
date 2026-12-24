@@ -128,17 +128,14 @@ try {
   await page.waitForSelector('canvas[data-view=third]')
   assert.equal(photos.length, 0)
   await page.mouse.move(335, 380, { steps: 6 })
-  await page.waitForSelector('#instructions:has-text("Move closer")')
-  await page.keyboard.down('w')
-  await page.waitForSelector('#instructions', {
-    state: 'hidden',
-    timeout: 3000,
-  })
-  await page.keyboard.up('w')
-  await page.waitForSelector('#instructions:has-text("Move closer")')
+  const prompt = page.locator('#instructions')
+  await prompt.waitFor({ state: 'hidden' })
+  assert.equal(await prompt.count(), 1)
   await page.keyboard.down('w')
   await page.waitForSelector('#reticle.ready')
   await page.keyboard.up('w')
+  await prompt.waitFor({ state: 'visible' })
+  assert.equal(await prompt.innerText(), 'Click to read')
   await snap('near')
   assert.ok(photos.length >= 1 && photos.length <= 3)
   await page.mouse.down()
