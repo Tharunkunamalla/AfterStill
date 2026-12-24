@@ -96,7 +96,7 @@ try {
   await snap('desktop')
   assert.equal(photos.length, 0)
   await page.click('#enter')
-  await page.waitForSelector('canvas')
+  await page.waitForSelector('#gallery canvas')
   const prompt = page.locator('#instructions')
   await prompt.waitFor({ state: 'visible' })
   assert.match(await prompt.innerText(), /Scroll to zoom/)
@@ -148,7 +148,7 @@ try {
   await page.click('#close')
   await page.click('#exit')
   await page.click('#enter')
-  await page.waitForSelector('canvas')
+  await page.waitForSelector('#gallery canvas')
   await page.waitForSelector('canvas[data-ready]')
   await page.waitForSelector('#visitors:has-text("1 here")')
   async function customize(p, name, coat, style, body) {

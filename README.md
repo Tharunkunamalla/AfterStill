@@ -50,4 +50,4 @@ Posts are immediately public. Display names and social handles are optional and 
 
 The Worker limits writes per client IP. There is no identity verification, moderation dashboard or automatic content review. For takedowns, remove the exhibit and associated comments in D1 and all matching photo keys in KV. Cached copies may persist.
 
-The twelve sample exhibits use fictional writing and generated images. The landing scene is generated artwork. Instrument Serif and DM Sans licenses are included in `public/`.
+The twelve sample exhibits use fictional writing and generated images. The entrance landscape is drawn in Canvas 2D by `src/Threshold.jsx`. The entrance and sharing buttons use [Liquid Glass UI](https://liquidglass.onemorethink.dev/docs) by Bilal Abdullah Gürşen under the [MIT license](src/liquid-glass/LICENSE). Instrument Serif and DM Sans licenses are included in `public/`.

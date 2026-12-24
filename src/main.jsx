@@ -1,8 +1,16 @@
 import { createRoot } from 'react-dom/client'
 import { useEffect, useRef, useState, lazy, Suspense } from 'react'
 import { api, samples, original, publish } from './data'
+import { GlassLayer } from './liquid-glass/glass-layer'
+import Threshold from './Threshold'
 import './style.css'
 const Museum = lazy(() => import('./Museum'))
+const optics = {
+  tintColor: '#b8caff',
+  borderColor: '#ffffff',
+  borderAlpha: 0.38,
+  frostMix: 0.55,
+}
 
 function Landing({ open, enter, items, inside }) {
   function move(e) {
@@ -23,25 +31,17 @@ function Landing({ open, enter, items, inside }) {
   }
   return (
     <main id="landing" inert={inside} onPointerMove={move}>
-      <div id="prints">
-        {samples.slice(0, 6).map((item, i) => (
-          <button
-            key={item.id}
-            className="print"
-            style={{ '--delay': -i * 1.7 + 's', '--d': (i % 3) + 1 }}
-            onClick={() => open(item)}
-          >
-            <img src={i + '-260.webp'} alt={item.title} />
-          </button>
-        ))}
-      </div>
+      <Threshold active={!inside} />
       <section className="hero">
         <div className="kicker">
-          <i></i>A museum of human stories<i></i>
+          <span />A museum of human stories
         </div>
         <h1>Afterstill</h1>
         <p>Every ordinary person has an extraordinary story.</p>
-        <button id="enter" onClick={enter} className="primary">
+        <button id="enter" onClick={enter} className="glass" data-glass-host="">
+          {!inside && (
+            <GlassLayer surface="liquid" optics={optics} tint={0.3} blur={9} />
+          )}
           Enter the museum{' '}
           <svg viewBox="0 0 24 24">
             <path d="M3 12h17m-7-7 7 7-7 7" />
@@ -436,7 +436,6 @@ function App() {
   }
   return (
     <div className={visit ? 'inside' : ''}>
-      <div id="sky" />
       <header>
         <button id="home" onClick={leave} aria-label="Afterstill home">
           <img src="icon.svg" alt="" />
@@ -448,10 +447,19 @@ function App() {
           </button>
           <button
             className="glass"
+            data-glass-host=""
             id="share"
             onClick={() => setModal('share')}
           >
-            <span>＋</span> Share a story
+            {!visit && (
+              <GlassLayer
+                surface="liquid"
+                optics={optics}
+                tint={0.19}
+                blur={8}
+              />
+            )}
+            <span className="plus">＋</span> Share a story
           </button>
         </nav>
       </header>
