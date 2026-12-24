@@ -83,8 +83,8 @@ export default function PhotoPicker({ photos, setPhotos }) {
   return (
     <div className="photoPicker">
       <span>
-        Photos{' '}
-        <small>{photos.length ? photos.length + ' / 6' : 'Optional'}</small>
+        Photos
+        {photos.length > 0 && <small>{photos.length} / 6</small>}
       </span>
       <div
         className={
