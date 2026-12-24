@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, lazy, Suspense } from 'react'
 import { api, samples, original, publish } from './data'
 import { GlassLayer } from './liquid-glass/glass-layer'
 import Threshold from './Threshold'
+import HallButton from './HallButton'
 import './style.css'
 const Museum = lazy(() => import('./Museum'))
 const optics = {
@@ -110,9 +111,9 @@ function Form({ save, children, label, ...props }) {
     <form {...props} onSubmit={submit}>
       {children}
       <output>{status}</output>
-      <button disabled={busy} className="primary">
+      <HallButton disabled={busy} className="primary">
         {label}
-      </button>
+      </HallButton>
     </form>
   )
 }
@@ -225,7 +226,12 @@ function Comments({ id }) {
   const list = useRef()
   return (
     <>
-      <h3>Comments</h3>
+      <h3 className="commentHeading">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M21 11a9 8 0 0 1-9 8 10 10 0 0 1-4-.8L3 20l1.3-4.7A9 8 0 1 1 21 11Z" />
+        </svg>
+        Comments
+      </h3>
       <Form
         id="discussion"
         label="Post comment"

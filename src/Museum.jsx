@@ -16,6 +16,7 @@ import { Architecture } from './Architecture'
 import { Visitors, useVisitors } from './Visitors'
 import { Crowd, PublishPose } from './Avatar'
 import Voice from './Voice'
+import HallButton from './HallButton'
 class Boundary extends Component {
   state = { failed: false }
   static getDerivedStateFromError() {
@@ -40,6 +41,7 @@ function Controller({
   open,
   onRoom,
   onAim,
+  onFirstMove,
   onLock,
 }) {
   const { camera, gl, size, invalidate } = useThree()
@@ -294,6 +296,7 @@ function Controller({
       stick.current[1]
     const sideways = key('KeyD') - key('KeyA') + stick.current[0]
     const length = Math.hypot(forward, sideways)
+    if (length > 0) onFirstMove?.()
     const speed = (key('ShiftLeft') ? 6.2 : 3.9) / Math.max(1, length)
     const s = Math.sin(rig.yaw),
       c = Math.cos(rig.yaw)
@@ -384,10 +387,6 @@ export default function Museum({ items, open, leave, paused, focus }) {
   const [index, setIndex] = useState(-1)
   const [aim, setAim] = useState(null)
   const [showTips, setShowTips] = useState(true)
-  useEffect(() => {
-    const timer = setTimeout(() => setShowTips(false), 5000)
-    return () => clearTimeout(timer)
-  }, [])
   const [locked, setLocked] = useState(false)
   const [list, setList] = useState(false)
   const stick = useRef([0, 0])
@@ -480,6 +479,7 @@ export default function Museum({ items, open, leave, paused, focus }) {
               open={open}
               onRoom={setIndex}
               onAim={setAim}
+              onFirstMove={showTips ? () => setShowTips(false) : undefined}
               onLock={setLocked}
             />
             <PublishPose rig={rig} session={session} />
@@ -493,14 +493,14 @@ export default function Museum({ items, open, leave, paused, focus }) {
             aria-label="Camera view"
           >
             {['first', 'third'].map((mode) => (
-              <button
+              <HallButton
                 key={mode}
                 type="button"
                 aria-pressed={view === mode}
                 onClick={() => selectView(mode)}
               >
                 {mode === 'first' ? 'First person' : 'Third person'}
-              </button>
+              </HallButton>
             ))}
             {locked && <kbd>V</kbd>}
           </div>
@@ -533,8 +533,8 @@ export default function Museum({ items, open, leave, paused, focus }) {
                 <span className="sitTap">Tap to sit</span> · {bench.title}
               </button>
             )}
-            <div id="instructions" hidden={aim ? !aim.near : !showTips}>
-              {aim ? (
+            <div id="instructions" hidden={!aim?.near && !showTips}>
+              {aim?.near ? (
                 <span>
                   {aim.seat
                     ? 'Click to sit · ' + aim.item.title
@@ -543,13 +543,15 @@ export default function Museum({ items, open, leave, paused, focus }) {
               ) : (
                 <>
                   <span className="desktop">
-                    <b>W A S D</b> Walk　{' '}
+                    <b>W A S D</b> to walk　{' '}
                     {locked
                       ? 'Mouse to look　 Esc to release'
                       : 'Click to look around'}
                     {'　'}Scroll to zoom
                   </span>
-                  <span className="touch">Drag to look · Pinch to zoom</span>
+                  <span className="touch">
+                    Joystick to walk · Drag to look · Pinch to zoom
+                  </span>
                 </>
               )}
             </div>
@@ -557,9 +559,16 @@ export default function Museum({ items, open, leave, paused, focus }) {
           </>
         )}
         {!locked && !seat && (
-          <button className="glass" id="index" onClick={() => setList(!list)}>
+          <HallButton
+            className="glass"
+            id="index"
+            onClick={() => setList(!list)}
+          >
+            <svg aria-hidden="true" viewBox="0 0 24 24">
+              <path d="M4 4v16M9 4v16M14 4l6 16" />
+            </svg>
             {list ? 'Back to gallery' : 'Story index'}
-          </button>
+          </HallButton>
         )}
       </Boundary>
       {!locked && (

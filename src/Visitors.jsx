@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef, useCallback } from 'react'
 import { benches } from './layout'
+import HallButton from './HallButton'
 
 export const coats = [
   '#ea654c',
@@ -220,7 +221,7 @@ export function Visitors({ session, editing, edit, locked }) {
   return (
     <>
       {!locked && (
-        <button
+        <HallButton
           id="visitors"
           className="glass"
           aria-label="Visitors and avatar"
@@ -230,7 +231,7 @@ export function Visitors({ session, editing, edit, locked }) {
           <Portrait p={profile} />
           <span>{profile.name}</span>
           <small>{me ? players.length + 1 + ' here' : status}</small>
-        </button>
+        </HallButton>
       )}
       {session.alert && (
         <div id="hallAlert" role="status">
@@ -309,9 +310,9 @@ export function Visitors({ session, editing, edit, locked }) {
                 Everyone in the hall sees your name and avatar. Your anonymous
                 stories stay separate.
               </p>
-              <button className="primary" disabled={!draft.name.trim()}>
+              <HallButton className="primary" disabled={!draft.name.trim()}>
                 Save avatar
-              </button>
+              </HallButton>
             </form>
             <h3>{me ? players.length + 1 + ' in the hall' : status}</h3>
             {[...(me ? [me] : []), ...players].map((p) => (
