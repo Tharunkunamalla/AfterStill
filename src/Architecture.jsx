@@ -5,16 +5,7 @@ import { Reflector } from 'three/examples/jsm/objects/Reflector.js'
 import { original } from './data'
 import { back, front, benches, width } from './layout'
 
-// Share the tiny previews between the walls and the story index.
-const previews = import.meta.glob('./previews/*.webp', {
-  eager: true,
-  query: '?inline',
-  import: 'default',
-})
-
-export function previewUrl(item) {
-  return item.sample ? previews['./previews/' + item.preview] : item.preview
-}
+import { drawStudy } from './ColorStudy'
 
 function paint(w, h, draw) {
   const canvas = document.createElement('canvas')
@@ -203,7 +194,7 @@ function Photo({ item, x, z, rig }) {
       setNear(active)
     }
   })
-  const preview = usePhoto(previewUrl(item), true)
+  const preview = usePhoto(item.preview, true)
   const full = usePhoto(near ? original(item) : null, false)
   const loaded = full || preview
   if (!loaded) return null
@@ -260,6 +251,28 @@ function usePhoto(url, blur) {
   return loaded?.url === url ? loaded : null
 }
 
+function MovingPrint({ index, x, z, rig }) {
+  const map = useMap(
+    () => paint(320, 320, (ctx) => drawStudy(ctx, index)),
+    [index],
+  )
+  const last = useRef(0)
+  const still = useMemo(
+    () => matchMedia('(prefers-reduced-motion: reduce)').matches,
+    [],
+  )
+  useFrame(() => {
+    if (still || rig.position.z < z) return
+    const distance = Math.hypot(rig.position.x - x, rig.position.z - z)
+    const now = performance.now()
+    if (distance > 21 || now - last.current < (distance < 5 ? 50 : 130)) return
+    last.current = now
+    drawStudy(map.image.getContext('2d'), index, now / 1000)
+    map.needsUpdate = true
+  })
+  return <Panel p={[0, 0, 0.098]} s={[1.78, 1.78]} map={map} />
+}
+
 function Frame({ item, x, z, rig }) {
   const mat = useMap(
     () =>
@@ -267,7 +280,7 @@ function Frame({ item, x, z, rig }) {
         c.fillStyle = '#f8eee3'
         c.fillRect(0, 0, w, h)
         c.scale(2 / 3, 2 / 3)
-        if (!item?.preview) {
+        if (!item?.preview && !item?.sample) {
           c.fillStyle = '#493449'
           c.textAlign = 'center'
           c.font = '60px Georgia'
@@ -307,6 +320,7 @@ function Frame({ item, x, z, rig }) {
       <Panel p={[0, 0, 0.074]} s={[1.995, 1.995]} color="#32232d" />
       <Panel p={[0, 0, 0.078]} s={[1.93, 1.93]} map={mat} />
       {item?.preview && <Photo rig={rig} item={item} x={x} z={z} />}
+      {item?.sample && <MovingPrint index={item.study} rig={rig} x={x} z={z} />}
     </group>
   )
 }

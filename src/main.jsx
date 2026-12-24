@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, lazy, Suspense } from 'react'
 import { api, samples, original, publish } from './data'
 import { GlassLayer } from './liquid-glass/glass-layer'
 import Threshold from './Threshold'
+import ColorStudy from './ColorStudy'
 import HallButton from './HallButton'
 import './style.css'
 const Museum = lazy(() => import('./Museum'))
@@ -285,6 +286,7 @@ function Story({ item }) {
   const photos = item.photos || [item]
   return (
     <>
+      {item.sample && <ColorStudy index={item.study} />}
       {item.preview && (
         <div className="album">
           <img
@@ -353,7 +355,7 @@ function Modal({ value, close, onPublish }) {
   return (
     <dialog
       ref={ref}
-      className={value.preview ? 'view' : ''}
+      className={value.preview || value.sample ? 'view' : ''}
       onCancel={close}
       onClick={(e) => {
         if (e.target === ref.current) close()

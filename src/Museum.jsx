@@ -11,7 +11,8 @@ import { Canvas, useThree, useFrame } from '@react-three/fiber'
 import * as T from 'three'
 import { plan, roomAt, move, nearby, benchSpot } from './layout'
 import { createRig, barriers, follow, defaultZoom, scrollZoom } from './camera'
-import { Architecture, previewUrl } from './Architecture'
+import { Architecture } from './Architecture'
+import ColorStudy from './ColorStudy'
 
 import { Visitors, useVisitors } from './Visitors'
 import { Crowd, PublishPose } from './Avatar'
@@ -437,8 +438,9 @@ export default function Museum({ items, open, leave, paused, focus }) {
         .flatMap((room) => room.works)
         .map((item) => (
           <button key={item.id} onClick={() => open(item)}>
+            {item.sample && <ColorStudy index={item.study} small />}
             {item.preview && (
-              <img src={previewUrl(item)} alt="" width="40" height="40" />
+              <img src={item.preview} alt="" width="40" height="40" />
             )}
             <span>{item.title}</span>
             <span aria-hidden="true">↗</span>

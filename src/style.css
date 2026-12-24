@@ -696,7 +696,17 @@ article p {
   text-align: left;
   overflow-wrap: anywhere;
 }
+.study {
+  width: 100%;
+  height: auto;
+  max-height: 70dvh;
+  object-fit: contain;
+  align-self: center;
+  display: block;
+}
+.archive .studyThumb,
 .archive img {
+  flex-shrink: 0;
   border-radius: 9px;
   object-fit: cover;
 }

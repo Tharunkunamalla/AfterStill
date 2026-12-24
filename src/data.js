@@ -66,8 +66,7 @@ export const samples = [
   story,
   author: 'Anonymous',
   sample: true,
-  preview: i + '-24.webp',
-  url: i + '-504.webp',
+  study: i,
 }))
 
 export const original = (item) => item.url || '/api/photo/' + item.id

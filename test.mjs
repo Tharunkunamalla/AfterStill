@@ -1,6 +1,6 @@
 import { chromium } from 'playwright'
 import assert from 'node:assert/strict'
-import { readFile } from 'node:fs/promises'
+import sharp from 'sharp'
 import { move, plan, roomAt, clear } from './src/layout.js'
 import { PerspectiveCamera } from 'three'
 import { createRig, barriers, follow, scrollZoom } from './src/camera.js'
@@ -73,7 +73,7 @@ try {
     photos = []
   page.on('pageerror', (e) => errors.push(e.message))
   page.on('request', (r) => {
-    if (/-504.webp|api\/photo/.test(r.url())) photos.push(r.url())
+    if (/api\/photo/.test(r.url())) photos.push(r.url())
   })
   page.on('response', (r) => {
     if (r.status() >= 400) console.error(r.status(), r.url())
@@ -141,7 +141,7 @@ try {
   await prompt.waitFor({ state: 'visible' })
   assert.equal(await prompt.innerText(), 'Click to read')
   await snap('near')
-  assert.ok(photos.length >= 1 && photos.length <= 3)
+  assert.ok(photos.length <= 3)
   await page.mouse.down()
   await page.mouse.up()
   await page.waitForSelector('dialog h2')
@@ -289,10 +289,18 @@ try {
   )
   await page.fill('[name=Instagram]', '@example')
   await page.fill('[name=X]', 'https://x.com/example')
-  await page.setInputFiles('[name=photo]', [
-    'public/0-504.webp',
-    'public/1-504.webp',
-  ])
+  const uploads = await Promise.all(
+    ['#893abc', '#38aeec'].map(async (background, i) => ({
+      name: 'color' + i + '.webp',
+      mimeType: 'image/webp',
+      buffer: await sharp({
+        create: { width: 120, height: 120, channels: 3, background },
+      })
+        .webp()
+        .toBuffer(),
+    })),
+  )
+  await page.setInputFiles('[name=photo]', uploads)
   await page.click('form button')
   await page.waitForSelector('#reticle.ready')
   await page.mouse.click(195, 422)
@@ -300,7 +308,7 @@ try {
   const src = await page.getAttribute('dialog .full', 'src')
   assert.deepEqual(
     await (await page.request.get(new URL(src, page.url()).href)).body(),
-    await readFile('public/0-504.webp'),
+    uploads[0].buffer,
   )
   await page.click('[aria-label="View photo 2"]')
   assert.notEqual(await page.getAttribute('.full', 'src'), src)
@@ -325,6 +333,7 @@ try {
   await archive.waitFor()
   assert.equal(await archive.getByRole('heading').count(), 0)
   await archive.locator('img').first().waitFor()
+  assert.equal(await archive.locator('.studyThumb').count(), samples.length)
   await snap('index')
   await page.getByRole('button', { name: title }).click()
   await page.waitForSelector('article')
