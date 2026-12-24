@@ -130,6 +130,13 @@ try {
   await page.mouse.move(335, 380, { steps: 6 })
   await page.waitForSelector('#instructions:has-text("Move closer")')
   await page.keyboard.down('w')
+  await page.waitForSelector('#instructions', {
+    state: 'hidden',
+    timeout: 3000,
+  })
+  await page.keyboard.up('w')
+  await page.waitForSelector('#instructions:has-text("Move closer")')
+  await page.keyboard.down('w')
   await page.waitForSelector('#reticle.ready')
   await page.keyboard.up('w')
   await snap('near')

@@ -335,8 +335,10 @@ function Controller({
     const mode = rig.showAvatar ? 'third' : 'first'
     if (screen.dataset.view !== mode) screen.dataset.view = mode
     const hit = pick(cursor.current)
+    if (hit && !hit.near) hit.moving = length > 0 || v.length() > 0.08
     if (
       hit?.item.id !== target.current?.item.id ||
+      hit?.moving !== target.current?.moving ||
       hit?.near !== target.current?.near
     ) {
       target.current = hit
@@ -526,7 +528,7 @@ export default function Museum({ items, open, leave, paused, focus }) {
                 <span className="sitTap">Tap to sit</span> · {bench.title}
               </button>
             )}
-            <div id="instructions">
+            <div id="instructions" hidden={aim?.moving}>
               {aim ? (
                 <span>
                   {aim.seat
