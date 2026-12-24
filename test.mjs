@@ -97,6 +97,10 @@ try {
   assert.equal(photos.length, 0)
   await page.click('#enter')
   await page.waitForSelector('canvas')
+  const prompt = page.locator('#instructions')
+  await prompt.waitFor({ state: 'visible' })
+  assert.match(await prompt.innerText(), /Scroll to zoom/)
+  await prompt.waitFor({ state: 'hidden', timeout: 8000 })
   async function chooseView(page, mode) {
     const button = page.getByRole('button', {
       name: mode === 'first' ? 'First person' : 'Third person',
@@ -128,7 +132,6 @@ try {
   await page.waitForSelector('canvas[data-view=third]')
   assert.equal(photos.length, 0)
   await page.mouse.move(335, 380, { steps: 6 })
-  const prompt = page.locator('#instructions')
   await prompt.waitFor({ state: 'hidden' })
   assert.equal(await prompt.count(), 1)
   await page.keyboard.down('w')

@@ -383,6 +383,11 @@ export default function Museum({ items, open, leave, paused, focus }) {
   const [bench, setBench] = useState(null)
   const [index, setIndex] = useState(-1)
   const [aim, setAim] = useState(null)
+  const [showTips, setShowTips] = useState(true)
+  useEffect(() => {
+    const timer = setTimeout(() => setShowTips(false), 5000)
+    return () => clearTimeout(timer)
+  }, [])
   const [locked, setLocked] = useState(false)
   const [list, setList] = useState(false)
   const stick = useRef([0, 0])
@@ -528,7 +533,7 @@ export default function Museum({ items, open, leave, paused, focus }) {
                 <span className="sitTap">Tap to sit</span> · {bench.title}
               </button>
             )}
-            <div id="instructions" hidden={aim?.near === false}>
+            <div id="instructions" hidden={aim ? !aim.near : !showTips}>
               {aim ? (
                 <span>
                   {aim.seat
