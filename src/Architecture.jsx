@@ -5,12 +5,16 @@ import { Reflector } from 'three/examples/jsm/objects/Reflector.js'
 import { original } from './data'
 import { back, front, benches, width } from './layout'
 
-// Bundle tiny versions of the landing photographs with the room geometry.
+// Share the tiny previews between the walls and the story index.
 const previews = import.meta.glob('./previews/*.webp', {
   eager: true,
   query: '?inline',
   import: 'default',
 })
+
+export function previewUrl(item) {
+  return item.sample ? previews['./previews/' + item.preview] : item.preview
+}
 
 function paint(w, h, draw) {
   const canvas = document.createElement('canvas')
@@ -199,10 +203,7 @@ function Photo({ item, x, z, rig }) {
       setNear(active)
     }
   })
-  const preview = usePhoto(
-    item.sample ? previews['./previews/' + item.preview] : item.preview,
-    true,
-  )
+  const preview = usePhoto(previewUrl(item), true)
   const full = usePhoto(near ? original(item) : null, false)
   const loaded = full || preview
   if (!loaded) return null
@@ -306,18 +307,6 @@ function Frame({ item, x, z, rig }) {
       <Panel p={[0, 0, 0.074]} s={[1.995, 1.995]} color="#32232d" />
       <Panel p={[0, 0, 0.078]} s={[1.93, 1.93]} map={mat} />
       {item?.preview && <Photo rig={rig} item={item} x={x} z={z} />}
-      <Block p={[0, -1.319, 0.018]} s={[1.39, 0.32, 0.04]} color="#251a24" />
-      <Sign
-        title={item?.title || 'Your story here'}
-        sub={
-          item
-            ? item.author + (item.sample ? '  ·  Sample' : '')
-            : 'Share a story'
-        }
-        width={1.22}
-        height={0.3}
-        p={[0, -1.31, 0.045]}
-      />
     </group>
   )
 }
@@ -412,7 +401,7 @@ function Bench({ b }) {
   )
 }
 function Gallery({ room, rig }) {
-  const { side, z, tint, name, index, frames } = room
+  const { side, z, tint, frames } = room
   const texture = useMap(() => wall(tint), [tint])
   const x = side * 8.8
   return (
@@ -443,21 +432,6 @@ function Gallery({ room, rig }) {
           color={brass}
         />
         <Strip p={[-side * 4.855, 2.38, 0.19]} s={[0.025, 4.76, 0.03]} />
-        <Sign
-          title={name}
-          sub={'Collection  /  ' + String(index + 1).padStart(2, '0')}
-          p={[0, 3.63, 0.22]}
-          width={3.22}
-          height={0.92}
-        />
-        <Sign
-          title={name}
-          sub="Afterstill"
-          p={[0, 2, -0.2]}
-          width={5}
-          height={1.2}
-          rotation={Math.PI}
-        />
       </group>
       {frames.map((f) => (
         <Frame rig={rig} key={f.item.id} {...f} />

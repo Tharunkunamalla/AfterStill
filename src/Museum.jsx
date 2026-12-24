@@ -11,7 +11,7 @@ import { Canvas, useThree, useFrame } from '@react-three/fiber'
 import * as T from 'three'
 import { plan, roomAt, move, nearby, benchSpot } from './layout'
 import { createRig, barriers, follow, defaultZoom, scrollZoom } from './camera'
-import { Architecture } from './Architecture'
+import { Architecture, previewUrl } from './Architecture'
 
 import { Visitors, useVisitors } from './Visitors'
 import { Crowd, PublishPose } from './Avatar'
@@ -432,18 +432,18 @@ export default function Museum({ items, open, leave, paused, focus }) {
     if (paused && seat) session.stand()
   }, [paused, seat, session.stand])
   const archive = (
-    <section className="archive panel">
-      <h2>Story index</h2>
-      {rooms.map((r) => (
-        <div key={r.index}>
-          <h3>{r.name}</h3>
-          {r.works.map((item) => (
-            <button key={item.id} onClick={() => open(item)}>
-              {item.title} ↗
-            </button>
-          ))}
-        </div>
-      ))}
+    <section className="archive panel" aria-label="Story index">
+      {rooms
+        .flatMap((room) => room.works)
+        .map((item) => (
+          <button key={item.id} onClick={() => open(item)}>
+            {item.preview && (
+              <img src={previewUrl(item)} alt="" width="40" height="40" />
+            )}
+            <span>{item.title}</span>
+            <span aria-hidden="true">↗</span>
+          </button>
+        ))}
     </section>
   )
   return (
@@ -511,14 +511,12 @@ export default function Museum({ items, open, leave, paused, focus }) {
           archive
         ) : (
           <>
-            <div className="roomName">
-              <small>
-                {room
-                  ? 'COLLECTION ' + String(index + 1).padStart(2, '0')
-                  : 'AFTERSTILL   /   ATRIUM'}
-              </small>
-              {room?.name || 'The Grand Hall'}
-            </div>
+            {!room && (
+              <div className="roomName">
+                <small>AFTERSTILL / ATRIUM</small>
+                The Grand Hall
+              </div>
+            )}
             <div id="reticle" className={aim?.near ? 'ready' : ''} />
             {bench && (
               <button

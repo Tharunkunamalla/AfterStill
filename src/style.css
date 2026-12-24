@@ -690,13 +690,19 @@ article p {
   touch-action: pan-y;
 }
 .archive button {
-  display: block;
-  margin: 12px 0;
+  display: flex;
+  justify-content: flex-start;
+  gap: 14px;
   text-align: left;
   overflow-wrap: anywhere;
 }
-.archive h3 {
-  color: #f4c8c9;
+.archive img {
+  border-radius: 9px;
+  object-fit: cover;
+}
+.archive button span:last-child {
+  margin-left: auto;
+  color: #ffd2bd;
 }
 .archive,
 dialog.visitors,
@@ -724,9 +730,6 @@ article,
 }
 .archive button:hover {
   background-color: #d2ceff22;
-}
-.archive h3 {
-  margin-top: 22px;
 }
 article {
   margin: 12px 0;
