@@ -1,0 +1,323 @@
+dialog.shareDialog {
+  width: min(820px, 94vw);
+  max-height: 94dvh;
+  scrollbar-width: thin;
+  background:
+    radial-gradient(ellipse at 93% -15%, #4c65de88, transparent 56%),
+    radial-gradient(ellipse at 0% 105%, #69265570, transparent 48%),
+    linear-gradient(130deg, #0d1735f7, #121730f7);
+  border: 1px solid #bccfff55;
+  box-shadow:
+    0 30px 95px #08082177,
+    inset 0 1px #fff3;
+  backdrop-filter: blur(30px);
+  border-radius: 30px;
+}
+.shareDialog::backdrop {
+  background: #030c288c;
+  backdrop-filter: blur(8px);
+}
+.shareDialog #close {
+  width: 36px;
+  height: 36px;
+  top: 20px;
+  right: 20px;
+  border: var(--line);
+  background: #ffffff12;
+}
+.composer {
+  overflow: clip;
+  display: grid;
+  grid-template-columns: minmax(0, 1.23fr) minmax(0, 1fr);
+  padding: 32px 36px;
+  gap: 20px 28px;
+  align-items: center;
+}
+.composer h2,
+.composer details,
+.composer output {
+  grid-column: 1/-1;
+}
+.composer h2 {
+  font:
+    550 clamp(34px, 5vw, 48px)/1.1 DM,
+    sans-serif;
+  letter-spacing: -0.06em;
+  margin: 0 36px 4px 0;
+}
+.composer em {
+  font:
+    italic 400 1.22em/0.93 Instrument,
+    serif;
+  letter-spacing: -0.04em;
+  background: linear-gradient(115deg, #ffdd9e, #ff9dba 60%, #c5aeff);
+  background-clip: text;
+  color: transparent;
+}
+.composer em:after {
+  content: '✦';
+  font: normal 0.36em DM;
+  vertical-align: top;
+  margin-left: 0.42em;
+  color: #ffd39e;
+  display: inline-block;
+  animation: shimmer 4s ease-in-out infinite;
+}
+@keyframes shimmer {
+  50% {
+    transform: rotate(35deg) scale(0.76);
+    opacity: 0.7;
+  }
+}
+.writing {
+  display: grid;
+  gap: 18px;
+}
+.composer label,
+.photoPicker {
+  font-size: 14px;
+  font-weight: 600;
+  gap: 9px;
+}
+.composer input,
+.composer textarea {
+  background: #070f2785;
+  border: 1px solid #adcaff40;
+  border-radius: 15px;
+  padding: 13px 15px;
+  font:
+    400 16px/1.45 DM,
+    sans-serif;
+  color: white;
+}
+.composer textarea {
+  min-height: 112px;
+}
+.composer input::placeholder,
+.composer textarea::placeholder {
+  color: #a2aecb;
+}
+.composer input:focus,
+.composer textarea:focus {
+  outline: 2px solid #ffb39c;
+  outline-offset: 1px;
+}
+.composer small {
+  color: #c5cfea;
+  font-size: 12px;
+  font-weight: 450;
+  line-height: 1.5;
+}
+.writing label span,
+.photoPicker > span {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.photoPicker {
+  align-self: stretch;
+  display: flex;
+  flex-direction: column;
+}
+.photoDrop {
+  position: relative;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 14px;
+  text-align: center;
+  border-radius: 20px;
+  border: 1px dashed #b2ceff99;
+  background:
+    radial-gradient(ellipse at 50% 25%, #9391ff50, transparent 68%),
+    linear-gradient(155deg, #4476de38, #8474ff10);
+  transition: 0.25s;
+}
+.photoDrop:hover,
+.photoDrop.dragging,
+.photoDrop:focus-within {
+  background-color: #7898ff33;
+  border-color: #ffceae;
+}
+.photoDrop:focus-within {
+  outline: 2px solid #ffceae;
+}
+.browse {
+  cursor: pointer;
+  justify-items: center;
+  display: grid;
+  font-weight: 400;
+}
+.browse:after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+.browse input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  padding: 0;
+}
+.browse strong {
+  font-weight: 650;
+  color: #ffcfaa;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.photoArt {
+  width: 145px;
+  height: 100px;
+  filter: drop-shadow(0 8px 12px #0002);
+  transition: transform 0.45s var(--ease);
+}
+.photoDrop:hover .photoArt {
+  transform: translateY(-4px) rotate(-5deg);
+}
+.photoGrid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 9px;
+  width: 100%;
+}
+.photoTile {
+  position: relative;
+}
+.photoTile img {
+  display: block;
+  width: 100%;
+  height: 64px;
+  object-fit: cover;
+  border-radius: 10px;
+}
+.photoTile button {
+  position: absolute;
+  right: -4px;
+  top: -4px;
+  z-index: 1;
+  width: 25px;
+  height: 25px;
+  border-radius: 50%;
+  border: var(--line);
+  background: #0b1434ef;
+  font-size: 18px;
+}
+.composer .fileError {
+  color: #ffbeac;
+  font-size: 13px;
+}
+.composer summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 550;
+  list-style: none;
+}
+.composer summary::-webkit-details-marker {
+  display: none;
+}
+.composer summary svg {
+  color: #ffb993;
+}
+.composer summary:after {
+  content: '+';
+  margin-left: auto;
+  font-size: 22px;
+  font-weight: 400;
+}
+.composer details[open] summary:after {
+  content: '−';
+}
+.composer details {
+  border-block: 1px solid #c5d4ff31;
+  padding: 13px 0;
+}
+.composer details p {
+  margin: 12px 0 0;
+}
+.composer p {
+  color: #c7cfe7;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.composer output:empty {
+  display: none;
+}
+.composer .shareNote {
+  grid-column: 1;
+  grid-row: 4;
+}
+.shareDialog .composer .primary {
+  background: #ffbf9c;
+  justify-self: end;
+  padding: 15px 24px;
+  font-weight: 700;
+  font-size: 15px;
+}
+.composer output:not(:empty) {
+  grid-row: 5;
+}
+@media (max-width: 660px) {
+  .composer {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 22px 20px;
+    gap: 15px;
+  }
+  .composer .shareNote,
+  .composer output:not(:empty) {
+    grid-row: auto;
+  }
+  .composer .writing {
+    gap: 14px;
+  }
+  .shareDialog #close {
+    top: 17px;
+    right: 14px;
+    width: 32px;
+    height: 32px;
+  }
+  .composer textarea {
+    height: 110px;
+    min-height: 88px;
+  }
+  .composer input,
+  .composer textarea {
+    padding: 10px 12px;
+  }
+  .photoDrop {
+    gap: 5px;
+    padding: 12px;
+  }
+  .photoDrop:not(.populated) {
+    padding-left: 30%;
+    min-height: 98px;
+  }
+  .photoArt {
+    position: absolute;
+    left: 2%;
+    top: 50%;
+    translate: 0 -50%;
+    width: 28%;
+    height: auto;
+  }
+  .composer .browse {
+    font-size: 13px;
+  }
+  .composer summary {
+    font-size: 13px;
+    gap: 7px;
+  }
+  .composer details {
+    padding: 8px 0;
+  }
+  .shareDialog .composer .primary {
+    width: 100%;
+  }
+  .composer p {
+    font-size: 12px;
+  }
+}

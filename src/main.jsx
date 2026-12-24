@@ -5,7 +5,9 @@ import { GlassLayer } from './liquid-glass/glass-layer'
 import Threshold from './Threshold'
 import ColorStudy from './ColorStudy'
 import HallButton from './HallButton'
+import PhotoPicker from './PhotoPicker'
 import './style.css'
+import './share.css'
 const Museum = lazy(() => import('./Museum'))
 const optics = {
   tintColor: '#b8caff',
@@ -119,57 +121,62 @@ function Form({ save, children, label, ...props }) {
   )
 }
 function Share({ onPublish }) {
-  const [photo, setPhoto] = useState(false)
+  const [photos, setPhotos] = useState([])
+  const [length, setLength] = useState(0)
   return (
     <Form
-      className="panel"
-      label="Publish story →"
-      save={async (data) => onPublish(await publish(data))}
+      className="composer"
+      label={
+        <>
+          Publish story{' '}
+          <svg aria-hidden="true" viewBox="0 0 24 24">
+            <path d="M4 12h16m-7-7 7 7-7 7" />
+          </svg>
+        </>
+      }
+      save={async (data) => {
+        data.delete('photo')
+        for (const file of photos) data.append('photo', file)
+        data.set('kind', photos.length ? 'Photograph' : 'Memory')
+        onPublish(await publish(data))
+      }}
     >
-      <h2>Share a story</h2>
-      <label>
-        Collection
-        <select
-          name="kind"
-          onChange={(e) => setPhoto(e.target.value === 'Photograph')}
-        >
-          <option>Memory</option>
-          <option>Confession</option>
-          <option>Photograph</option>
-          <option>Unfinished dream</option>
-        </select>
-      </label>
-      <label>
-        Title
-        <input
-          name="title"
-          required
-          maxLength="70"
-          placeholder="Give your moment a name"
-        />
-      </label>
-      <label>
-        Your story
-        <textarea
-          name="story"
-          required
-          maxLength="3000"
-          rows="4"
-          placeholder="What do you want someone to remember?"
-        ></textarea>
-      </label>
-      <label>
-        Up to 6 photos · JPEG, PNG or WebP · 8 MB each, 24 MB total
-        <input
-          name="photo"
-          multiple
-          required={photo}
-          type="file"
-          accept="image/jpeg,image/png,image/webp"
-        />
-      </label>
+      <h2 id="shareHeading">
+        Share a <em>story</em>
+      </h2>
+      <div className="writing">
+        <label>
+          Title
+          <input
+            name="title"
+            required
+            maxLength="70"
+            placeholder="Give this moment a name"
+          />
+        </label>
+        <label>
+          <span>
+            Your story <small>{length} / 3000</small>
+          </span>
+          <textarea
+            name="story"
+            required
+            maxLength="3000"
+            rows="5"
+            onChange={(e) => setLength(e.target.value.length)}
+            placeholder="What do you want someone to remember?"
+          ></textarea>
+        </label>
+      </div>
+      <PhotoPicker photos={photos} setPhotos={setPhotos} />
       <details>
-        <summary>Add a name and socials</summary>
+        <summary>
+          <svg aria-hidden="true" viewBox="0 0 24 24">
+            <circle cx="12" cy="7" r="4" />
+            <path d="M4 21v-2a8 6 0 0 1 16 0v2" />
+          </svg>
+          Add a name and socials <small>Optional</small>
+        </summary>
         <label>
           Display name
           <input name="author" placeholder="Anonymous" maxLength="32" />
@@ -192,14 +199,13 @@ function Share({ onPublish }) {
           </label>
         </div>
         <p>
-          Enter handles or profile URLs. For Discord use a numeric user ID or
-          discord.com/users/… link.
+          Add a display name to show social links. For Discord, use a numeric
+          user ID or a profile URL.
         </p>
       </details>
-      <p>
-        Public and anonymous by default. Socials appear only with a name.
-        Original files may include location data. Remove sensitive details
-        before sharing.
+      <p className="shareNote">
+        Stories are public and anonymous by default. Remove location data from
+        photos before sharing.
       </p>
     </Form>
   )
@@ -355,7 +361,14 @@ function Modal({ value, close, onPublish }) {
   return (
     <dialog
       ref={ref}
-      className={value.preview || value.sample ? 'view' : ''}
+      className={
+        value === 'share'
+          ? 'shareDialog'
+          : value.preview || value.sample
+            ? 'view'
+            : ''
+      }
+      aria-labelledby={value === 'share' ? 'shareHeading' : undefined}
       onCancel={close}
       onClick={(e) => {
         if (e.target === ref.current) close()
@@ -388,7 +401,7 @@ function Modal({ value, close, onPublish }) {
             <p>
               Share a memory without a name, or sign it and add your socials.
               Names are self-chosen. The twelve opening exhibits marked “Sample”
-              are fictional stories with generated photographs.
+              are fictional stories with animated artwork.
             </p>
             <a
               href="https://github.com/Tharunkunamalla/Human-Museum"

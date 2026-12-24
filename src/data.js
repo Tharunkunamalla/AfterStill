@@ -80,15 +80,26 @@ export async function api(path, data) {
   return value
 }
 
-export async function publish(data) {
-  const files = data.getAll('photo').filter((f) => f.size)
+export function checkPhotos(files) {
   if (
     files.length > 6 ||
     files.reduce((n, f) => n + f.size, 0) > 24 * 1024 * 1024
   )
     throw Error('Select up to six photos, 24 MB total.')
   for (const file of files) {
+    if (
+      !file.size ||
+      !['image/jpeg', 'image/png', 'image/webp'].includes(file.type)
+    )
+      throw Error('Choose a JPEG, PNG or WebP image.')
     if (file.size > 8388608) throw Error('Choose a photo under 8 MB.')
+  }
+}
+
+export async function publish(data) {
+  const files = data.getAll('photo').filter((f) => f.size)
+  checkPhotos(files)
+  for (const file of files) {
     if (file.size) {
       const bitmap = await createImageBitmap(file)
       const canvas = document.createElement('canvas')
