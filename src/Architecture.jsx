@@ -376,33 +376,33 @@ function Bench({ b }) {
   )
   return (
     <group position={[b.x, 0, b.z]}>
-      <Contact p={[0, 0.018, 0]} s={[2.15, 4.2]} />
+      <Contact p={[0, 0.018, 0]} s={[2.15, 5.5]} />
       {[-1, 1].map((side) => (
         <group key={side}>
           <Block
-            p={[0, 0.23, side * 0.91]}
+            p={[0, 0.23, side * 1.38]}
             s={[0.58, 0.44, 0.12]}
             color={metal}
           />
-          <Strip p={[0, 0.06, side * 0.91]} s={[0.6, 0.025, 0.14]} />
+          <Strip p={[0, 0.06, side * 1.38]} s={[0.6, 0.025, 0.14]} />
         </group>
       ))}
-      <Block p={[0, 0.4, 0]} s={[0.64, 0.13, 2.48]} color={metal} />
+      <Block p={[0, 0.4, 0]} s={[0.64, 0.13, 3.68]} color={metal} />
       {[-2, -1, 0, 1, 2].map((i) => (
         <mesh
           key={i}
           geometry={box}
           position={[i * 0.15, 0.51, 0]}
-          scale={[0.138, 0.1, 2.6]}
+          scale={[0.138, 0.1, 3.8]}
           castShadow
           receiveShadow
         >
           <meshStandardMaterial map={wood} roughness={0.53} />
         </mesh>
       ))}
-      <Strip p={[0, 0.39, 0]} s={[0.65, 0.025, 2.5]} />
+      <Strip p={[0, 0.39, 0]} s={[0.65, 0.025, 3.7]} />
       <Sign
-        p={[0, 0.28, 1.32]}
+        p={[0, 0.28, 1.92]}
         width={0.7}
         height={0.18}
         title={b.title}

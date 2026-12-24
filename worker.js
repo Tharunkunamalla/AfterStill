@@ -1,3 +1,4 @@
+export { Atrium } from './presence.js'
 export { Bench } from './bench.js'
 function expand(row) {
   if (row.preview?.startsWith('[')) {
@@ -42,9 +43,17 @@ function field(data, key, limit, required = false) {
   return value.trim()
 }
 
-async function handle(request, { DB, PHOTOS, WRITES, BENCHES }) {
+async function handle(request, { DB, PHOTOS, WRITES, BENCHES, HALL }) {
   const url = new URL(request.url)
   const [, , action, id] = url.pathname.split('/')
+  if (action === 'presence') {
+    if (
+      request.headers.get('Origin') !== url.origin ||
+      request.headers.get('Upgrade')?.toLowerCase() !== 'websocket'
+    )
+      bad('Invalid visit.')
+    return HALL.get(HALL.idFromName('museum')).fetch(request)
+  }
   if (action === 'voice') {
     if (
       request.headers.get('Origin') !== url.origin ||

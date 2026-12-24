@@ -10,9 +10,14 @@ assert.equal(rooms.flatMap((r) => r.frames).length, 12)
 for (const r of rooms)
   for (const f of r.frames) assert.ok(clear(f.x, f.z + 2.25, rooms))
 const p = { x: 0, z: 10 }
-for (let i = 0; i < 100; i++) move(p, 0, -0.2, rooms)
+for (let i = 0; i < 103; i++) move(p, 0, -0.2, rooms)
 assert.equal(roomAt(p.x, p.z, rooms), -1)
-assert.ok(p.z < -9)
+assert.ok(p.z < -10.3)
+assert.equal(
+  clear(-3.25, -10, rooms),
+  false,
+  'extended ends of the six-seat benches block movement',
+)
 for (let i = 0; i < 40; i++) move(p, -0.2, 0, rooms)
 assert.equal(roomAt(p.x, p.z, rooms), 2)
 for (let i = 0; i < 40; i++) move(p, 0, -0.2, rooms)
@@ -31,6 +36,13 @@ const browser = await chromium.launch({
 try {
   const page = await browser.newPage({ viewport: { width: 1200, height: 760 } })
   page.setDefaultTimeout(22000)
+  const presence = []
+  page.on('websocket', (socket) => {
+    if (socket.url().endsWith('/api/presence'))
+      socket.on('framereceived', (frame) =>
+        presence.push(JSON.parse(frame.payload)),
+      )
+  })
   const errors = [],
     photos = []
   page.on('pageerror', (e) => errors.push(e.message))
@@ -79,6 +91,16 @@ try {
   await page.click('#enter')
   await page.waitForSelector('canvas')
   await page.waitForSelector('canvas[data-ready]')
+  await page.waitForSelector('#visitors:has-text("1 here")')
+  async function customize(p, name, coat, style) {
+    await p.click('#visitors')
+    await p.fill('input[name=username]', name)
+    await p.click('[aria-label="coat ' + coat + '"]')
+    await p.click('[aria-label="' + style + '"]')
+    await p.click('.visitors .primary')
+    await p.waitForSelector('.visitors', { state: 'hidden' })
+  }
+  await customize(page, 'Mika', 2, 'Headset')
   await page.keyboard.down('w')
   await page.keyboard.down('a')
   await page.waitForSelector('#sit')
@@ -92,6 +114,9 @@ try {
   await guest.goto('http://127.0.0.1:8791', { waitUntil: 'networkidle' })
   await guest.click('#enter')
   await guest.waitForSelector('canvas[data-ready]')
+  await guest.waitForSelector('#visitors:has-text("2 here")')
+  await customize(guest, 'River', 1, 'Beanie')
+  await page.waitForSelector('#visitors:has-text("2 here")')
   await guest.keyboard.down('w')
   await guest.keyboard.down('a')
   await guest.waitForSelector('#sit').catch(async (e) => {
@@ -114,6 +139,17 @@ try {
   await page.waitForSelector('.voice:has-text("2 seated")')
   await guest.click('.voice .primary')
   await guest.waitForSelector('.voice:has-text("Mute microphone")')
+  const visitors = presence
+    .filter((m) => m.type === 'player')
+    .map((m) => m.player)
+  const river = visitors.findLast((p) => p.name === 'River')
+  const mika = visitors.findLast((p) => p.name === 'Mika')
+  assert.equal(river.seat, mika.seat)
+  assert.notEqual(river.slot, mika.slot)
+  assert.equal(river.coat, 0)
+  assert.ok(
+    presence.some((m) => m.type === 'move' && m.id === river.id && m.z < 10),
+  )
   await page.waitForFunction(async () => {
     const stats = await window.connections[0].getStats()
     return Array.from(stats.values()).some(
@@ -121,11 +157,40 @@ try {
         r.type === 'inbound-rtp' && r.kind === 'audio' && r.packetsReceived > 3,
     )
   })
+  for (
+    let i = 0;
+    i < 60 &&
+    !presence.some(
+      (m) => m.player?.id === river.id && m.player.voice === 'speaking',
+    );
+    i++
+  )
+    await page.waitForTimeout(150)
+  if (process.env.SNAP)
+    await page.screenshot({ path: process.env.SNAP + '/speaking.jpg' })
+  console.log(
+    'Voice transitions',
+    presence
+      .filter((m) => m.player?.id === river.id)
+      .map((m) => m.player.voice),
+  )
+  assert.ok(
+    presence.some(
+      (m) => m.player?.id === river.id && m.player.voice === 'speaking',
+    ),
+  )
   await guest.click('.voice .primary')
   await guest.waitForSelector('.voice:has-text("Turn mic on")')
+  await page.waitForTimeout(350)
+  assert.equal(
+    presence.findLast((m) => m.player?.id === river.id).player.voice,
+    'listening',
+  )
   await guest.getByText('Stand up').click()
   await page.waitForSelector('.voice:has-text("Waiting for visitors")')
   await guest.close()
+  await page.waitForSelector('#visitors:has-text("1 here")')
+  assert.ok(presence.some((m) => m.type === 'left' && m.id === river.id))
   await page.getByText('Stand up').click()
   await page.click('#exit')
   console.log('Bench conversation, mute controls and disconnect passed')

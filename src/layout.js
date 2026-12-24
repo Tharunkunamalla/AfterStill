@@ -45,7 +45,7 @@ export function clear(x, z, rooms) {
   )
     return false
   return !benches.some(
-    (b) => Math.abs(x - b.x) < 0.74 && Math.abs(z - b.z) < 1.62,
+    (b) => Math.abs(x - b.x) < 0.74 && Math.abs(z - b.z) < 2.21,
   )
 }
 export function move(p, dx, dz, rooms) {
@@ -54,6 +54,14 @@ export function move(p, dx, dz, rooms) {
 }
 export function nearby(p) {
   return benches.find(
-    (b) => Math.hypot(p.x - b.x, Math.max(0, Math.abs(p.z - b.z) - 1)) < 1.95,
+    (b) =>
+      Math.hypot(p.x - b.x, Math.max(0, Math.abs(p.z - b.z) - 1.55)) < 1.95,
   )
+}
+export function benchSpot(b, slot) {
+  return {
+    x: b.x - Math.sign(b.x) * 0.06,
+    z: b.z + (slot - 2.5) * 0.62,
+    yaw: (Math.sign(b.x) * Math.PI) / 2,
+  }
 }

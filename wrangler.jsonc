@@ -15,9 +15,15 @@
     { "binding": "PHOTOS", "id": "ed2a19c9b9214ea29d4c2b0170388c15" },
   ],
   "durable_objects": {
-    "bindings": [{ "name": "BENCHES", "class_name": "Bench" }],
+    "bindings": [
+      { "name": "HALL", "class_name": "Atrium" },
+      { "name": "BENCHES", "class_name": "Bench" },
+    ],
   },
-  "migrations": [{ "tag": "bench-v1", "new_sqlite_classes": ["Bench"] }],
+  "migrations": [
+    { "tag": "bench-v1", "new_sqlite_classes": ["Bench"] },
+    { "tag": "atrium-v2", "new_sqlite_classes": ["Atrium"] },
+  ],
   "ratelimits": [
     {
       "name": "WRITES",

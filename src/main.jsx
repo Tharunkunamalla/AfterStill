@@ -365,12 +365,14 @@ function Modal({ value, close, onPublish }) {
               What would you put in a frame if you could keep just one moment?
             </p>
             <p>
-              Afterstill is a digital museum of everyday lives. Sit at a bench
-              to join an optional public voice conversation. Walk with WASD,
-              then click the floor to capture the mouse and look around. Press
-              Escape to release it. On touchscreens use the joystick and drag to
-              look. Approach a frame and click it to read its story and leave a
-              comment.
+              Afterstill is a digital museum of everyday lives. Open your guest
+              badge to choose a public username and avatar. Visitors in the same
+              hall can see each other, but only people who join the same bench
+              chat can hear you. Sit at a bench to join an optional public voice
+              conversation. Walk with WASD, then click the floor to capture the
+              mouse and look around. Press Escape to release it. On touchscreens
+              use the joystick and drag to look. Approach a frame and click it
+              to read its story and leave a comment.
             </p>
             <p>
               Share a memory without a name, or sign it and add your socials.

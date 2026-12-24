@@ -27,6 +27,10 @@ npm run dev
 
 Visit http://127.0.0.1:8791. For hot reloading, run `npm run ui` alongside the Worker. In another terminal, run `npm test` with Chrome installed. Playwright tests the production build on port 8791. It checks collisions, movement, pointer lock, frame selection, deferred photo requests, byte preservation and persistence after reload. It adds a photo and comment to local Wrangler storage.
 
+## Multiplayer
+
+Entering the hall opens a same-origin WebSocket to an Atrium Durable Object. The shared hall supports up to 40 simultaneous visitors. A guest badge opens the live roster and avatar editor. Names are self-chosen, unverified and independent of story authorship. Profile settings stay in the browser. Position updates are sent while moving or turning at about 10 Hz. Remote avatars interpolate between updates. The server allocates six distinct positions per bench and releases each seat on departure. Speaking indicators use locally measured microphone activity. The presence service receives only status changes for voice.
+
 ## Bench conversations
 
 Each of the four benches has a separate Cloudflare Durable Object for WebSocket signaling. Up to six visitors can join a bench. Voice uses WebRTC peer connections with Cloudflare STUN. There is no TURN relay, so some restrictive networks may prevent a connection. Direct connections can expose peer IP addresses. This is a public space with no vetted membership. Audio is not recorded by the app. Leaving, hiding the tab or standing up releases the microphone. A local test uses simulated audio devices and two browser contexts.

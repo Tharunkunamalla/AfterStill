@@ -11,6 +11,8 @@ import * as T from 'three'
 import { plan, roomAt, move, nearby, benches } from './layout'
 import { Architecture } from './Architecture'
 
+import { Visitors, useVisitors } from './Visitors'
+import { Crowd, PublishPose } from './Avatar'
 import Voice from './Voice'
 class Boundary extends Component {
   state = { failed: false }
@@ -53,7 +55,7 @@ function Controller({
         position: camera.position.clone(),
         rotation: camera.rotation.clone(),
       }
-      camera.rotation.set(0, (Math.sign(seat.x) * Math.PI) / 2, 0, 'YXZ')
+      camera.rotation.set(-0.19, -(Math.sign(seat.x) * Math.PI) / 2, 0, 'YXZ')
     } else if (saved.current) {
       camera.position.copy(saved.current.position)
       camera.rotation.copy(saved.current.rotation)
@@ -93,8 +95,8 @@ function Controller({
       bench &&
       ray.ray.intersectsBox(
         new T.Box3(
-          new T.Vector3(bench.x - 0.39, 0, bench.z - 1.3),
-          new T.Vector3(bench.x + 0.39, 0.6, bench.z + 1.3),
+          new T.Vector3(bench.x - 0.39, 0, bench.z - 1.88),
+          new T.Vector3(bench.x + 0.39, 0.6, bench.z + 1.88),
         ),
       )
     )
@@ -217,7 +219,11 @@ function Controller({
     if (paused) return
     const dt = Math.min(0.08, delta)
     if (seat) {
-      const goal = new T.Vector3(seat.x, 1.21, seat.z)
+      const goal = new T.Vector3(
+        seat.x - Math.sign(seat.x) * (size.width < size.height ? 5.6 : 3.8),
+        1.66,
+        seat.z,
+      )
       camera.position.lerp(goal, 1 - Math.exp(-10 * dt))
       if (camera.position.distanceTo(goal) > 0.01) invalidate()
       return
@@ -308,14 +314,11 @@ function Stick({ stick }) {
   )
 }
 export default function Museum({ items, open, leave, paused, focus }) {
-  useEffect(() => {
-    if (paused) setSeat(null)
-  }, [paused])
   const rooms = useMemo(() => plan(items), [items])
   const focusFrame = rooms
     .flatMap((r) => r.frames)
     .find((f) => f.item.id === focus)
-  const [seat, setSeat] = useState(null)
+  const [editing, edit] = useState(false)
   const [bench, setBench] = useState(null)
   const [index, setIndex] = useState(-1)
   const [aim, setAim] = useState(null)
@@ -335,6 +338,11 @@ export default function Museum({ items, open, leave, paused, focus }) {
     }),
     [],
   )
+  const session = useVisitors(camera.position)
+  const { seat } = session
+  useEffect(() => {
+    if (paused && seat) session.stand()
+  }, [paused, seat, session.stand])
   const archive = (
     <section className="archive panel">
       <h2>Story index</h2>
@@ -352,13 +360,19 @@ export default function Museum({ items, open, leave, paused, focus }) {
   )
   return (
     <section id="gallery">
+      <Visitors
+        session={session}
+        editing={editing}
+        edit={edit}
+        locked={locked}
+      />
       <Boundary fallback={archive}>
         <Canvas
           camera={camera}
           shadows="percentage"
           dpr={[1, 1.5]}
           gl={{ antialias: true, toneMapping: T.NoToneMapping }}
-          frameloop={paused || list || seat ? 'demand' : 'always'}
+          frameloop={paused || list || editing ? 'demand' : 'always'}
           fallback={archive}
         >
           <Suspense fallback={null}>
@@ -366,19 +380,21 @@ export default function Museum({ items, open, leave, paused, focus }) {
             <Controller
               rooms={rooms}
               seat={seat}
-              onSeat={setSeat}
+              onSeat={session.sit}
               onNearby={setBench}
-              paused={paused || list}
+              paused={paused || list || editing}
               stick={stick}
               open={open}
               onRoom={setIndex}
               onAim={setAim}
               onLock={setLocked}
             />
+            <PublishPose session={session} />
+            <Crowd session={session} />
           </Suspense>
         </Canvas>
         {seat ? (
-          <Voice seat={seat} stand={() => setSeat(null)} />
+          <Voice seat={seat} stand={session.stand} onVoice={session.voice} />
         ) : list ? (
           archive
         ) : (
@@ -393,7 +409,11 @@ export default function Museum({ items, open, leave, paused, focus }) {
             </div>
             <div id="reticle" className={aim?.near ? 'ready' : ''} />
             {bench && (
-              <button id="sit" className="glass" onClick={() => setSeat(bench)}>
+              <button
+                id="sit"
+                className="glass"
+                onClick={() => session.sit(bench)}
+              >
                 Sit & talk · {bench.title} {locked ? '[F]' : ''}
               </button>
             )}

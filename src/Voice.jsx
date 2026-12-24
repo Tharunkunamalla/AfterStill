@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect } from 'react'
 
-function connect(seat, status, error, ended) {
+function connect(seat, status, error, ended, onVoice) {
   const peers = new Map()
   const socket = new WebSocket(
     (location.protocol === 'https:' ? 'wss://' : 'ws://') +
@@ -62,6 +62,7 @@ function connect(seat, status, error, ended) {
   async function receive({ type, from, data, peers: ids }) {
     if (stopped) return
     if (type === 'welcome') {
+      onVoice('listening')
       update()
       for (const id of ids) {
         if (stopped) return
@@ -92,7 +93,41 @@ function connect(seat, status, error, ended) {
         if (!stopped) error('A visitor could not connect. Try rejoining.')
       })
   }
+  let meter = null
+  function stopMeter() {
+    if (meter) {
+      clearInterval(meter.timer)
+      meter.ctx.close()
+      meter = null
+    }
+  }
+  function watch(media) {
+    onVoice('mic')
+    if (!window.AudioContext) return
+    const ctx = new AudioContext()
+    const analyser = ctx.createAnalyser()
+    analyser.fftSize = 8192
+    ctx.resume().catch(()=>{})
+    ctx.createMediaStreamSource(media).connect(analyser)
+    const samples = new Float32Array(analyser.fftSize)
+    let loud = 0,
+      speaking = false
+    const timer = setInterval(() => {
+      analyser.getFloatTimeDomainData(samples)
+      let sum = 0
+      for (const v of samples) sum += v * v
+      if (Math.sqrt(sum / samples.length) > 0.012) loud = Date.now()
+      const next = Date.now() - loud < 450
+      if (next !== speaking) {
+        speaking = next
+        onVoice(next ? 'speaking' : 'mic')
+      }
+    }, 100)
+    meter = { timer, ctx }
+  }
   function close() {
+    stopMeter()
+    onVoice('off')
     stopped = true
     track?.stop()
     peers.forEach((_, id) => remove(id))
@@ -109,6 +144,8 @@ function connect(seat, status, error, ended) {
     play: () => Promise.all(Array.from(peers.values(), (p) => p.audio.play())),
     async mic(enable) {
       if (!enable) {
+        stopMeter()
+        onVoice('listening')
         track?.stop()
         track = null
       } else {
@@ -121,12 +158,19 @@ function connect(seat, status, error, ended) {
           return
         }
         track = media.getAudioTracks()[0]
+        try {
+          watch(media)
+        } catch {
+          onVoice('mic')
+        }
       }
       try {
         await Promise.all(
           Array.from(peers.values(), (p) => p.sender.replaceTrack(track)),
         )
       } catch (e) {
+        stopMeter()
+        onVoice('listening')
         track?.stop()
         track = null
         throw e
@@ -135,7 +179,7 @@ function connect(seat, status, error, ended) {
   }
 }
 
-export default function Voice({ seat, stand }) {
+export default function Voice({ seat, stand, onVoice }) {
   const call = useRef(null)
   const [status, setStatus] = useState('')
   const [error, setError] = useState('')
@@ -163,10 +207,16 @@ export default function Voice({ seat, stand }) {
   function join() {
     setError('')
     setStatus('Joining…')
-    call.current = connect(seat, setStatus, setError, () => {
-      leave()
-      setError('Bench full or disconnected. Try again.')
-    })
+    call.current = connect(
+      seat,
+      setStatus,
+      setError,
+      () => {
+        leave()
+        setError('Bench full or disconnected. Try again.')
+      },
+      onVoice,
+    )
   }
   async function toggle() {
     const active = call.current
