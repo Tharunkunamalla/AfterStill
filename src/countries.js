@@ -1,4 +1,4 @@
-// Codes shared by the country picker and Worker validation.
+// Public country codes accepted from Cloudflare.
 export const countries = (
   'AD AE AF AG AI AL AM AO AQ AR AS AT AU AW AX AZ ' +
   'BA BB BD BE BF BG BH BI BJ BL BM BN BO BQ BR BS BT BV BW BY BZ ' +

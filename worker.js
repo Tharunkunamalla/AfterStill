@@ -45,13 +45,16 @@ function field(data, key, limit, required = false) {
   return value.trim()
 }
 
+function networkCountry(request) {
+  const code = request.cf?.country ?? request.headers.get('CF-IPCountry')
+  return countries.includes(code) ? code : ''
+}
 async function handle(request, { DB, PHOTOS, WRITES, BENCHES, HALL }) {
   const url = new URL(request.url)
   const [, , action, id] = url.pathname.split('/')
   if (action === 'country' && request.method === 'GET') {
-    const code = request.cf?.country || request.headers.get('CF-IPCountry')
     return json(
-      { country: countries.includes(code) ? code : '' },
+      { country: networkCountry(request) },
       {
         headers: { 'Cache-Control': 'private, no-store' },
       },
@@ -202,8 +205,7 @@ async function handle(request, { DB, PHOTOS, WRITES, BENCHES, HALL }) {
       if (handle) socials[key] = handle
     }
     const files = data.getAll('photo').filter((file) => file.size)
-    const country = files.length ? field(data, 'country', 2) : ''
-    if (country && !countries.includes(country)) bad('Choose a valid country.')
+    const country = files.length ? networkCountry(request) : ''
     const thumbs = data.getAll('preview')
     if (files.length > 6 || files.reduce((n, f) => n + f.size, 0) > 25165824)
       bad('Use up to six photos, 24 MB total.')
