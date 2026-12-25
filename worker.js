@@ -140,7 +140,7 @@ async function handle(request, { DB, PHOTOS, WRITES, BENCHES, HALL }) {
   if (!write && action === 'catalog') {
     const offset = Math.max(0, parseInt(url.searchParams.get('offset')) || 0)
     const { results } = await DB.prepare(
-      `SELECT id,title,
+      `SELECT id,title,author,
  CASE WHEN preview IS NULL THEN substr(story,1,105) END AS story,
  CASE WHEN preview IS NULL THEN 0 WHEN substr(preview,1,1)='[' THEN json_array_length(preview) ELSE 1 END AS photoCount
  FROM exhibits ORDER BY created DESC,id LIMIT 500 OFFSET ?`,

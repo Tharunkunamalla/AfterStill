@@ -1,6 +1,6 @@
 import { createRoot } from 'react-dom/client'
 import { useEffect, useRef, useState, lazy, Suspense } from 'react'
-import { api, samples, original, publish } from './data'
+import { api, samples, original, publish, rememberUpload } from './data'
 import { GlassLayer } from './liquid-glass/glass-layer'
 import Threshold from './Threshold'
 import ColorStudy from './ColorStudy'
@@ -786,6 +786,7 @@ function App() {
           value={modal}
           close={() => setModal(null)}
           onPublish={(item) => {
+            rememberUpload(item.id)
             setItems((prev) => [item, ...prev])
             setVisit({ id: item.id })
             setModal(null)

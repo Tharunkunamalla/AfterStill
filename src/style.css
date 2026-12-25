@@ -679,10 +679,7 @@ article p {
   border-radius: 9px;
   object-fit: cover;
 }
-.archive button span:last-child {
-  margin-left: auto;
-  color: #ffd2bd;
-}
+
 .archive,
 dialog.visitors,
 dialog.view {
@@ -1121,5 +1118,128 @@ dialog .primary[data-glass-host] {
   .liveCounts > span + span {
     padding-left: 9px;
     margin-left: 9px;
+  }
+}
+
+.archive.panel {
+  display: flex;
+  flex-direction: column;
+  padding: clamp(12px, 2vw, 24px);
+  overflow: hidden;
+  gap: 12px;
+}
+.findFrame,
+.frameResult {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.findFrame label {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+}
+.findFrame svg {
+  position: absolute;
+  left: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 18px;
+  fill: none;
+  stroke: #cfcbff;
+  stroke-width: 2;
+}
+.findFrame input {
+  margin: 0;
+  width: 100%;
+  padding: 0 8px 0 36px;
+  height: 46px;
+  background: #100e2966;
+  border: 1px solid #dadbff55;
+  border-radius: 16px;
+  color: white;
+  font-size: 16px;
+}
+.findFrame input::placeholder {
+  color: #d4d0ed;
+}
+.archive .findFrame button,
+.archive .jumpFrame {
+  width: auto;
+  flex: none;
+  justify-content: center;
+  margin: 0;
+  padding: 0 12px;
+  height: 46px;
+  gap: 6px;
+  font-size: 13px;
+  white-space: nowrap;
+}
+.archive .findFrame button[aria-pressed='true'] {
+  background: #d7dfff;
+  color: #1a1639;
+}
+.frameResults {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #bbbcfa77 transparent;
+  padding-right: 4px;
+}
+.frameResult {
+  padding: 6px;
+  border: 1px solid #dedaff30;
+  border-radius: 18px;
+  margin-bottom: 8px;
+  background: linear-gradient(115deg, #d6e0ff12, #d7ceff05);
+}
+.archive .frameResult button:first-child {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  padding: 6px;
+  gap: 10px;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+}
+.frameResult button:first-child:hover span {
+  text-decoration: underline;
+}
+.frameResult small {
+  display: block;
+  color: #ccc8ec;
+  font-size: 12px;
+  margin-top: 4px;
+}
+.archive .jumpFrame {
+  color: #ffe0cb;
+  background-color: #fbc2a510;
+}
+.archive .jumpFrame:hover {
+  background-color: #fbc2a533;
+}
+@media (max-width: 520px) {
+  .archive .jumpFrame,
+  .archive .findFrame button {
+    font-size: 12px;
+    padding: 0 8px;
+  }
+  .findFrame input {
+    font-size: 14px;
+    padding-left: 28px;
+  }
+  .findFrame svg {
+    left: 8px;
+    width: 15px;
+  }
+  .archive .frameResult button:first-child {
+    font-size: 14px;
+    gap: 6px;
+  }
+  .frameResult img,
+  .frameResult .studyThumb {
+    width: 32px;
+    height: 32px;
   }
 }

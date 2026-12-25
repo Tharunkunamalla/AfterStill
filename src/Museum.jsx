@@ -26,6 +26,7 @@ import {
   scrollZoom,
 } from './camera'
 import { Architecture } from './Architecture'
+import { myUploads } from './data'
 import ColorStudy from './ColorStudy'
 
 import { Visitors, useVisitors } from './Visitors'
@@ -297,6 +298,16 @@ function Controller({
       if (camera.position.distanceTo(goal) > 0.01) invalidate()
       return
     }
+    if (rig.destination) {
+      const { x, z } = rig.destination
+      rig.position.set(x, 1.65, z + 2.25)
+      rig.yaw = rig.pitch = rig.facing = 0
+      rig.distance = rig.smoothZoom = rig.zoom
+      cursor.current = null
+      velocity.current.set(0, 0)
+      delete pose.current.spawn
+      delete rig.destination
+    }
     if (pose.current.spawn) {
       rig.position.set(pose.current.spawn, 1.65, 7.9)
       delete pose.current.spawn
@@ -444,6 +455,11 @@ export default function Museum({ items, open, leave, paused, focus }) {
   useEffect(() => {
     if (paused && seat) session.stand()
   }, [paused, seat, session.stand])
+  function visitFrame(frame) {
+    rig.destination = frame
+    setShowTips(false)
+    setList(false)
+  }
   const archive = <Archive rooms={rooms} open={open} />
   return (
     <section id="gallery">
@@ -507,7 +523,7 @@ export default function Museum({ items, open, leave, paused, focus }) {
         {seat ? (
           <Voice seat={seat} stand={session.stand} onVoice={session.voice} />
         ) : list ? (
-          archive
+          <Archive rooms={rooms} open={open} visit={visitFrame} />
         ) : (
           <>
             {!room && (
@@ -577,27 +593,100 @@ export default function Museum({ items, open, leave, paused, focus }) {
   )
 }
 
-function Archive({ rooms, open }) {
+function Archive({ rooms, open, visit }) {
+  const [query, search] = useState('')
+  const [mine, filterMine] = useState(false)
+  const [limit, setLimit] = useState(50)
+  const uploads = useMemo(myUploads, [])
+  const results = useRef(null)
+  const frames = useMemo(() => rooms.flatMap((room) => room.frames), [rooms])
+  const matches = useMemo(() => {
+    const terms = query.trim().toLowerCase().split(/\s+/)
+    return frames.filter(({ item }) => {
+      if (mine && !uploads.has(item.id)) return false
+      const label = [item.title, item.author].join(' ').toLowerCase()
+      return terms.every((term) => label.includes(term))
+    })
+  }, [frames, query, mine, uploads])
+  function reset() {
+    setLimit(50)
+    results.current.scrollTop = 0
+  }
   return (
     <section className="archive panel" aria-label="Story index">
-      {rooms
-        .flatMap((room) => room.works)
-        .map((item) => (
-          <button key={item.id} onClick={() => open(item)}>
-            {item.sample && <ColorStudy index={item.study} small />}
-            {item.preview && (
-              <img
-                loading="lazy"
-                src={item.preview}
-                alt=""
-                width="40"
-                height="40"
-              />
-            )}
-            <span>{item.title}</span>
-            <span aria-hidden="true">↗</span>
-          </button>
-        ))}
+      <div className="findFrame">
+        <label>
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="10" cy="10" r="7" />
+            <path d="m15 15 6 6" />
+          </svg>
+          <input
+            type="search"
+            aria-label="Search by title or author"
+            placeholder="Search title or author"
+            value={query}
+            onChange={(e) => {
+              search(e.target.value)
+              reset()
+            }}
+          />
+        </label>
+        <button
+          type="button"
+          aria-pressed={mine}
+          title="Uploads saved in this browser"
+          onClick={() => {
+            filterMine(!mine)
+            reset()
+          }}
+        >
+          My uploads
+        </button>
+      </div>
+      <div className="frameResults" ref={results}>
+        {!matches.length && (
+          <p role="status">
+            {mine && !query
+              ? 'New uploads from this browser will appear here. For older photos, search all uploads by title or author.'
+              : 'No matches. Try a different title or author.'}
+          </p>
+        )}
+        {matches.slice(0, limit).map((frame) => {
+          const { item } = frame
+          return (
+            <div className="frameResult" key={item.id}>
+              <button aria-label={item.title} onClick={() => open(item)}>
+                {item.sample && <ColorStudy index={item.study} small />}
+                {item.preview && (
+                  <img
+                    loading="lazy"
+                    src={item.preview}
+                    alt=""
+                    width="40"
+                    height="40"
+                  />
+                )}
+                <span>
+                  {item.title}
+                  <small>{item.author}</small>
+                </span>
+              </button>
+              {visit && (
+                <button
+                  className="jumpFrame"
+                  aria-label={'Go to frame for ' + item.title}
+                  onClick={() => visit(frame)}
+                >
+                  Go to frame <span aria-hidden="true">↗</span>
+                </button>
+              )}
+            </div>
+          )
+        })}
+        {matches.length > limit && (
+          <button onClick={() => setLimit((n) => n + 50)}>Show more</button>
+        )}
+      </div>
     </section>
   )
 }

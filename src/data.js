@@ -115,3 +115,21 @@ export async function publish(data) {
   }
   return api('stories', data)
 }
+
+export function myUploads() {
+  try {
+    return new Set(
+      JSON.parse(localStorage.getItem('afterstill.uploads') || '[]'),
+    )
+  } catch {
+    return new Set()
+  }
+}
+export function rememberUpload(id) {
+  try {
+    localStorage.setItem(
+      'afterstill.uploads',
+      JSON.stringify([...myUploads().add(id)]),
+    )
+  } catch {}
+}
