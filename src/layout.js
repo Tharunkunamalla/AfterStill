@@ -1,4 +1,4 @@
-const wallTints = ['#52405e', '#343757', '#693e48', '#47355f']
+export const wallTints = ['#52405e', '#343757', '#693e48', '#47355f']
 export const front = 18,
   width = 15,
   pitch = 12
@@ -49,20 +49,28 @@ export function plan(items) {
   return rooms
 }
 export const back = (rooms) => rooms.at(-1).z - 8
+// Four rows on either side cover the 45-unit camera plus its 7-unit boom.
+export const rowAt = (z) => Math.round(-z / pitch)
+export function wallWindow(rooms, row, radius = 4) {
+  return rooms.slice(
+    Math.max(0, row - radius) * 2,
+    Math.max(0, row + radius + 1) * 2,
+  )
+}
 export function roomAt(x, z, rooms) {
   if (Math.abs(x) < 4) return -1
-  return rooms.findIndex(
-    (r) => Math.sign(x) === r.side && z >= r.z && z < r.z + pitch,
-  )
+  const index = Math.ceil(-z / pitch) * 2 + Number(x > 0)
+  return rooms[index] ? index : -1
 }
 export function clear(x, z, rooms) {
   if (Math.abs(x) > width - 0.42 || z > front - 0.42 || z < back(rooms) + 0.42)
     return false
+  const wall = rooms[rowAt(z) * 2 + Number(x > 0)]
   if (
-    rooms.some(
-      (r) =>
-        Math.abs(z - r.z) < 0.68 && x * r.side > 3.63 && x * r.side < 13.97,
-    )
+    wall &&
+    Math.abs(z - wall.z) < 0.68 &&
+    Math.abs(x) > 3.63 &&
+    Math.abs(x) < 13.97
   )
     return false
   return !benches.some(

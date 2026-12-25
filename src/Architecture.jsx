@@ -3,7 +3,16 @@ import { useFrame, useLoader } from '@react-three/fiber'
 import * as T from 'three'
 import { Reflector } from 'three/examples/jsm/objects/Reflector.js'
 import { original } from './data'
-import { back, front, benches, width } from './layout'
+import {
+  back,
+  front,
+  benches,
+  width,
+  pitch,
+  rowAt,
+  wallWindow,
+  wallTints,
+} from './layout'
 
 import { drawStudy } from './ColorStudy'
 
@@ -414,9 +423,9 @@ function Bench({ b }) {
     </group>
   )
 }
-function Gallery({ room, rig }) {
+function Gallery({ room, rig, texture }) {
   const { side, z, tint, frames } = room
-  const texture = useMap(() => wall(tint), [tint])
+
   const x = side * 8.8
   return (
     <>
@@ -488,13 +497,16 @@ function Orbit() {
     </group>
   )
 }
-function Atrium({ end, sky }) {
+function Atrium({ end, row, sky }) {
   const length = front - end,
     mid = (front + end) / 2
-  const ribs = Array.from(
-    { length: Math.floor(length / 3) + 1 },
-    (_, i) => front - i * 3,
+  const ribs = []
+  for (
+    let z = Math.min(front, (5 - row) * pitch);
+    z >= Math.max(end, (-5 - row) * pitch);
+    z -= 3
   )
+    ribs.push(z)
   return (
     <>
       <Panel p={[0, 6, end - 0.04]} s={[32, 14]} map={sky} />
@@ -584,11 +596,22 @@ function Atrium({ end, sky }) {
 export function Architecture({ rooms, rig }) {
   const sky = useLoader(T.TextureLoader, '/lake.webp')
   sky.colorSpace = T.SRGBColorSpace
+  // Keep the four plaster textures warm as walls enter and leave the scene.
+  const plaster = useMemo(
+    () => new Map(wallTints.map((tint) => [tint, wall(tint)])),
+    [],
+  )
+  useEffect(() => () => plaster.forEach((map) => map.dispose()), [plaster])
   const end = back(rooms)
+  const [row, setRow] = useState(() => rowAt(rig.position.z))
+  useFrame(() => {
+    const next = rowAt(rig.position.z)
+    if (next !== row) setRow(next)
+  })
   return (
     <>
-      <color attach="background" args={['#664569']} />
-      <fog attach="fog" args={['#b77a82', 20, 62]} />
+      <color attach="background" args={['#b77a82']} />
+      <fog attach="fog" args={['#b77a82', 20, 44]} />
       <hemisphereLight intensity={1.55} color="#fff1eb" groundColor="#bda5c8" />
       <directionalLight
         castShadow
@@ -606,13 +629,18 @@ export function Architecture({ rooms, rig }) {
         shadow-bias={-0.0002}
       />
       <Floor length={front - end} />
-      <Atrium sky={sky} end={end} />
+      <Atrium row={row} sky={sky} end={end} />
       <Orbit />
       {benches.map((b) => (
         <Bench key={b.id} b={b} />
       ))}
-      {rooms.map((room) => (
-        <Gallery rig={rig} key={room.index} room={room} />
+      {wallWindow(rooms, row).map((room) => (
+        <Gallery
+          texture={plaster.get(room.tint)}
+          rig={rig}
+          key={room.index}
+          room={room}
+        />
       ))}
     </>
   )

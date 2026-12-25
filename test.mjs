@@ -1,7 +1,7 @@
 import { chromium } from 'playwright'
 import assert from 'node:assert/strict'
 import sharp from 'sharp'
-import { move, plan, roomAt, clear } from './src/layout.js'
+import { move, plan, wallWindow, rowAt, roomAt, clear } from './src/layout.js'
 import { PerspectiveCamera } from 'three'
 import { createRig, barriers, follow, scrollZoom } from './src/camera.js'
 import { samples } from './src/data.js'
@@ -67,6 +67,18 @@ import { Atrium } from './presence.js'
   )
 }
 
+const large = plan(
+  Array.from({ length: 10001 }, (_, i) => ({ id: i.toString(16) })),
+)
+for (const r of large) {
+  const visible = wallWindow(large, rowAt(r.z))
+  assert.ok(visible.length <= 18 && visible.includes(r))
+  assert.equal(roomAt(r.side * 8, r.z + 2, large), r.index)
+  assert.ok(!clear(r.side * 8, r.z, large))
+  assert.ok(barriers(large, rowAt(r.z)).length <= 18)
+}
+assert.ok(!wallWindow(large, 100).includes(large[0]))
+console.log('10,001 exhibits passed bounded wall and collision checks')
 const rooms = plan(samples)
 const submissions = Array.from({ length: 8 }, (_, i) => ({
   id: (i + 4).toString(16).padStart(8, '0') + '-photo',
@@ -460,7 +472,10 @@ try {
   await page.selectOption('[name=country]', 'JP')
   await page.getByRole('button', { name: 'Publish story' }).click()
   await watcher.waitForSelector('.liveCounts:has-text("2 photos")')
-  await watcher.waitForSelector('.liveCounts:has-text("13 stories")')
+  assert.doesNotMatch(
+    await watcher.locator('.liveCounts').innerText(),
+    /stories/i,
+  )
   await watcher.close()
   await page.waitForSelector('#reticle.ready')
   await page.mouse.click(195, 422)

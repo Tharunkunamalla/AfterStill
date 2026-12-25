@@ -9,8 +9,22 @@ import {
 } from 'react'
 import { Canvas, useThree, useFrame } from '@react-three/fiber'
 import * as T from 'three'
-import { plan, roomAt, move, nearby, benchSpot } from './layout'
-import { createRig, barriers, follow, defaultZoom, scrollZoom } from './camera'
+import {
+  plan,
+  rowAt,
+  wallWindow,
+  roomAt,
+  move,
+  nearby,
+  benchSpot,
+} from './layout'
+import {
+  createRig,
+  localBarriers,
+  follow,
+  defaultZoom,
+  scrollZoom,
+} from './camera'
 import { Architecture } from './Architecture'
 import ColorStudy from './ColorStudy'
 
@@ -50,7 +64,7 @@ function Controller({
     camera.fov = T.MathUtils.clamp((74 * size.height) / size.width, 74, 87)
     camera.updateProjectionMatrix()
   }, [camera, size])
-  const boxes = useMemo(() => barriers(rooms), [rooms])
+  const boxes = useMemo(() => localBarriers(rooms), [rooms])
   const keys = useRef(new Set())
   const ray = useMemo(() => new T.Raycaster(), [])
   const target = useRef(null)
@@ -59,7 +73,7 @@ function Controller({
   const velocity = useRef(new T.Vector2())
   const closest = useRef(null)
   useEffect(() => {
-    if (!seat) follow(camera, rig, boxes, 0)
+    if (!seat) follow(camera, rig, boxes(rig.position.z), 0)
     velocity.current.set(0, 0)
   }, [seat, camera, rig, boxes])
   function sit(b) {
@@ -95,7 +109,7 @@ function Controller({
       )
     )
       return { item: bench, seat: true, near: true }
-    for (const r of rooms) {
+    for (const r of wallWindow(rooms, rowAt(z), 1)) {
       if (z <= r.z + 0.33 || z > r.z + 12) continue
       const hit = ray.ray.intersectPlane(
         new T.Plane(new T.Vector3(0, 0, 1), -r.z - 0.33),
@@ -335,7 +349,7 @@ function Controller({
       current.current = index
       onRoom(index)
     }
-    follow(camera, rig, boxes, dt)
+    follow(camera, rig, boxes(rig.position.z), dt)
     const mode = rig.showAvatar ? 'third' : 'first'
     if (screen.dataset.view !== mode) screen.dataset.view = mode
     const hit = pick(cursor.current)
@@ -380,9 +394,6 @@ function Stick({ stick }) {
 }
 export default function Museum({ items, open, leave, paused, focus }) {
   const rooms = useMemo(() => plan(items), [items])
-  const focusFrame = rooms
-    .flatMap((r) => r.frames)
-    .find((f) => f.item.id === focus)
   const [editing, edit] = useState(false)
   const [bench, setBench] = useState(null)
   const [index, setIndex] = useState(-1)
@@ -392,8 +403,10 @@ export default function Museum({ items, open, leave, paused, focus }) {
   const [list, setList] = useState(false)
   const stick = useRef([0, 0])
   const room = rooms[index]
-  const camera = useMemo(
-    () => ({
+  const camera = useMemo(() => {
+    const focusFrame =
+      focus && rooms.flatMap((r) => r.frames).find((f) => f.item.id === focus)
+    return {
       position: focusFrame
         ? [focusFrame.x, 1.65, focusFrame.z + 2.25]
         : [0, 1.65, 10.4],
@@ -401,9 +414,8 @@ export default function Museum({ items, open, leave, paused, focus }) {
       fov: 67,
       near: 0.035,
       far: 45,
-    }),
-    [],
-  )
+    }
+  }, [])
   const rig = useMemo(() => createRig(camera.position), [camera])
   const [view, setView] = useState(() => {
     try {
@@ -432,22 +444,7 @@ export default function Museum({ items, open, leave, paused, focus }) {
   useEffect(() => {
     if (paused && seat) session.stand()
   }, [paused, seat, session.stand])
-  const archive = (
-    <section className="archive panel" aria-label="Story index">
-      {rooms
-        .flatMap((room) => room.works)
-        .map((item) => (
-          <button key={item.id} onClick={() => open(item)}>
-            {item.sample && <ColorStudy index={item.study} small />}
-            {item.preview && (
-              <img src={item.preview} alt="" width="40" height="40" />
-            )}
-            <span>{item.title}</span>
-            <span aria-hidden="true">↗</span>
-          </button>
-        ))}
-    </section>
-  )
+  const archive = <Archive rooms={rooms} open={open} />
   return (
     <section id="gallery">
       <Visitors
@@ -576,6 +573,31 @@ export default function Museum({ items, open, leave, paused, focus }) {
           ← Exit museum
         </button>
       )}
+    </section>
+  )
+}
+
+function Archive({ rooms, open }) {
+  return (
+    <section className="archive panel" aria-label="Story index">
+      {rooms
+        .flatMap((room) => room.works)
+        .map((item) => (
+          <button key={item.id} onClick={() => open(item)}>
+            {item.sample && <ColorStudy index={item.study} small />}
+            {item.preview && (
+              <img
+                loading="lazy"
+                src={item.preview}
+                alt=""
+                width="40"
+                height="40"
+              />
+            )}
+            <span>{item.title}</span>
+            <span aria-hidden="true">↗</span>
+          </button>
+        ))}
     </section>
   )
 }

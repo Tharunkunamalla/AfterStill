@@ -64,7 +64,9 @@ function LiveCounts({ items, ready, refresh }) {
     }
   }, [refresh])
   const photos = items.reduce(
-    (total, item) => total + (item.photos?.length ?? Number(!!item.preview)),
+    (total, item) =>
+      total +
+      (item.photoCount ?? item.photos?.length ?? Number(!!item.preview)),
     0,
   )
   return (
@@ -76,9 +78,6 @@ function LiveCounts({ items, ready, refresh }) {
       <span>
         <b>{ready ? photos : '–'}</b>{' '}
         {ready && photos === 1 ? 'photo' : 'photos'}
-      </span>
-      <span title="All stories, including sample fiction">
-        <b>{ready ? items.length : '–'}</b> stories
       </span>
     </div>
   )
@@ -582,6 +581,33 @@ function Story({ item }) {
     </>
   )
 }
+function Exhibit({ item }) {
+  const [detail, setDetail] = useState(null)
+  const [failed, fail] = useState(false)
+  useEffect(() => {
+    if (item.photoCount === undefined) return
+    let active = true
+    api('exhibit/' + item.id)
+      .then((row) => {
+        if (active) setDetail(row)
+      })
+      .catch(() => {
+        if (active) fail(true)
+      })
+    return () => {
+      active = false
+    }
+  }, [item])
+  if (item.photoCount === undefined) return <Story item={item} />
+  if (detail) return <Story item={detail} />
+  return (
+    <div className="panel" role="status">
+      {failed
+        ? 'Could not load this exhibit. Please reopen it to retry.'
+        : 'Opening exhibit…'}
+    </div>
+  )
+}
 function Modal({ value, close, onPublish }) {
   const ref = useRef()
   useEffect(() => {
@@ -646,7 +672,7 @@ function Modal({ value, close, onPublish }) {
         ) : value === 'share' ? (
           <Share onPublish={onPublish} />
         ) : (
-          <Story item={value} />
+          <Exhibit key={value.id} item={value} />
         )}
       </div>
     </dialog>
@@ -668,19 +694,24 @@ function App() {
     let cancelled = false
     async function load() {
       const rows = []
-      for (let offset = 0; ; offset += 24) {
-        const page = await api('stories?offset=' + offset)
+      for (let offset = 0; ; offset += 500) {
+        const page = await api('catalog?offset=' + offset)
         if (cancelled) return
-        rows.push(...page)
-        if (page.length < 24) break
+        for (const item of page)
+          rows.push({
+            ...item,
+            preview: item.photoCount ? '/api/preview/' + item.id : null,
+          })
+        if (page.length < 500) break
       }
       setReady(true)
       setItems((prev) => [
         ...new Map(
-          [...prev.filter((i) => !i.sample), ...rows, ...samples].map((i) => [
-            i.id,
-            i,
-          ]),
+          [
+            ...rows,
+            ...prev.filter((i) => !i.sample && i.photoCount === undefined),
+            ...samples,
+          ].map((i) => [i.id, i]),
         ).values(),
       ])
     }

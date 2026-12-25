@@ -137,6 +137,41 @@ async function handle(request, { DB, PHOTOS, WRITES, BENCHES, HALL }) {
     )
   }
 
+  if (!write && action === 'catalog') {
+    const offset = Math.max(0, parseInt(url.searchParams.get('offset')) || 0)
+    const { results } = await DB.prepare(
+      `SELECT id,title,
+ CASE WHEN preview IS NULL THEN substr(story,1,105) END AS story,
+ CASE WHEN preview IS NULL THEN 0 WHEN substr(preview,1,1)='[' THEN json_array_length(preview) ELSE 1 END AS photoCount
+ FROM exhibits ORDER BY created DESC,id LIMIT 500 OFFSET ?`,
+    )
+      .bind(offset)
+      .all()
+    return json(results)
+  }
+  if (
+    !write &&
+    uuid.test(id) &&
+    (action === 'preview' || action === 'exhibit')
+  ) {
+    const row = await DB.prepare('SELECT * FROM exhibits WHERE id=?')
+      .bind(id)
+      .first()
+    if (!row) return json({ error: 'Exhibit unavailable.' }, { status: 404 })
+    const item = expand(row)
+    if (action === 'exhibit') return json(item)
+    const match = /^data:image\/(jpeg|webp);base64,(.+)$/.exec(item.preview)
+    if (!match) return new Response(null, { status: 404 })
+    return new Response(
+      Uint8Array.from(atob(match[2]), (c) => c.charCodeAt(0)),
+      {
+        headers: {
+          'Content-Type': 'image/' + match[1],
+          'Cache-Control': 'public, max-age=86400',
+        },
+      },
+    )
+  }
   if (action === 'stories') {
     if (!write) {
       const offset = Math.max(0, parseInt(url.searchParams.get('offset')) || 0)

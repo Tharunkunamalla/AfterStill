@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { back, benches, front, width } from './layout.js'
+import { back, benches, front, width, rowAt, wallWindow } from './layout.js'
 
 export const defaultZoom = 4
 export const maxZoom = 7
@@ -27,7 +27,7 @@ export function scrollZoom(rig, amount) {
 }
 
 // Inflate solid surfaces by the camera's near-plane clearance.
-export function barriers(rooms) {
+export function barriers(rooms, row = 0) {
   const box = (x, y, z, w, h, d) =>
     new T.Box3(
       new T.Vector3(x - w / 2, y - h / 2, z - d / 2),
@@ -40,11 +40,24 @@ export function barriers(rooms) {
     ...[-width, width].map((x) =>
       box(x, 4, (north + front) / 2, 0.24, 8, front - north),
     ),
-    ...rooms.map((r) => box(r.side * 8.8, 2.4, r.z, 9.75, 4.8, 0.7)),
+    ...wallWindow(rooms, row, 2).map((r) =>
+      box(r.side * 8.8, 2.4, r.z, 9.75, 4.8, 0.7),
+    ),
     ...benches.map((b) => box(b.x, 0.29, b.z, 0.78, 0.58, 3.8)),
   ]
 }
 
+export function localBarriers(rooms) {
+  let last, boxes
+  return (z) => {
+    const row = rowAt(z)
+    if (last !== row) {
+      last = row
+      boxes = barriers(rooms, row)
+    }
+    return boxes
+  }
+}
 export function follow(camera, rig, boxes, dt) {
   const { position, ray, hit, target } = rig
   rig.smoothZoom = T.MathUtils.damp(rig.smoothZoom, rig.zoom, 14, dt)
