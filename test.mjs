@@ -476,7 +476,7 @@ try {
     }
   }
   await page.setInputFiles('[name=photo]', uploads)
-  await page.waitForSelector('.countryNotice')
+  assert.equal(await page.locator('.countryNotice').count(), 0)
   await page.getByRole('button', { name: 'Remove color1.webp' }).click()
   assert.equal(await page.locator('.photoTile').count(), 1)
   await page.setInputFiles('[name=photo]', uploads[1])

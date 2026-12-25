@@ -245,12 +245,6 @@ function Share({ onPublish }) {
       </div>
       <div className="photoColumn">
         <PhotoPicker photos={photos} setPhotos={setPhotos} />
-        {photos.length > 0 && (
-          <small className="countryNotice">
-            Visitors will see the country detected from your network, if
-            available.
-          </small>
-        )}
       </div>
       <details>
         <summary>
