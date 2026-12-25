@@ -499,6 +499,23 @@ try {
     ],
   )
   await snap('readerMobile')
+  const selectedSrc = await page.getAttribute('.full', 'src')
+  await page.evaluate(() =>
+    Object.defineProperty(navigator, 'clipboard', {
+      value: {
+        writeText: async (url) => {
+          window.copiedLink = url
+        },
+      },
+    }),
+  )
+  await page.click('.copyPhoto')
+  await page.getByText('Link copied').waitFor()
+  const link = await page.evaluate(() => window.copiedLink)
+  assert.equal(
+    new URL(link).searchParams.get('photo'),
+    selectedSrc.split('/').pop(),
+  )
   await page.click('#tabComments')
   await page.fill('[name=body]', 'Test reply')
   await page.fill('[name=author]', 'Visitor')
@@ -534,6 +551,20 @@ try {
   await page.click('#tabComments')
   await page.waitForSelector('article')
   assert.match(await page.innerText('article'), /Visitor.*Test reply/s)
+  await page.goto(link)
+  await page.waitForSelector('#reticle.ready')
+  await page.keyboard.press('e')
+  await page.waitForSelector('dialog .full')
+  assert.equal(await page.getAttribute('.full', 'src'), selectedSrc)
+  await page.click('#close')
+  await page.click('#exit')
+  assert.equal(new URL(page.url()).search, '')
+  await page.goto(base + '/?frame=missing')
+  await page.waitForSelector('#enter')
+  assert.equal(new URL(page.url()).search, '')
+  console.log(
+    'Shared album photo, direct frame arrival and missing link fallback passed',
+  )
   assert.deepEqual(errors, [])
   console.log(
     'Story index, upload, original bytes and persistent comments passed',

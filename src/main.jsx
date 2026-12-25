@@ -442,16 +442,59 @@ function Comments({ id, active }) {
     </>
   )
 }
+function CopyPhotoLink({ frame, photo }) {
+  const [copied, setCopied] = useState(false)
+  useEffect(() => {
+    if (!copied) return
+    const timer = setTimeout(() => setCopied(false), 2200)
+    return () => clearTimeout(timer)
+  }, [copied])
+  async function copy() {
+    const link = new URL('/', location.origin)
+    link.searchParams.set('frame', frame)
+    if (photo !== frame) link.searchParams.set('photo', photo)
+    try {
+      await navigator.clipboard.writeText(link.href)
+      setCopied(true)
+    } catch {
+      window.prompt('Copy this photo link', link.href)
+    }
+  }
+  return (
+    <button
+      className="copyPhoto"
+      onClick={copy}
+      aria-live="polite"
+      title="Share this photo"
+    >
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path
+          d={
+            copied
+              ? 'm5 12 4 4L19 6'
+              : 'M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-2 2M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l2-2'
+          }
+        />
+      </svg>
+      {copied ? 'Link copied' : 'Copy link'}
+    </button>
+  )
+}
 function Story({ item }) {
   const [tab, setTab] = useState('Story')
   const [zoom, setZoom] = useState(false)
-  const [selected, select] = useState(0)
   const photos = item.photos || [item]
+  const [selected, select] = useState(item.startPhoto || 0)
   return (
     <>
       {item.sample && <ColorStudy index={item.study} />}
       {item.preview && (
         <div className="album">
+          <CopyPhotoLink
+            key={photos[selected].id}
+            frame={item.id}
+            photo={photos[selected].id}
+          />
           <img
             className={zoom ? 'full zoom' : 'full'}
             onClick={() => setZoom(!zoom)}
@@ -678,7 +721,17 @@ function Modal({ value, close, onPublish }) {
     </dialog>
   )
 }
+function clearSharedLink() {
+  const url = new URL(location.href)
+  if (!url.searchParams.has('frame')) return
+  url.searchParams.delete('frame')
+  url.searchParams.delete('photo')
+  history.replaceState(history.state, '', url)
+}
 function App() {
+  const [shared, setShared] = useState(() =>
+    new URLSearchParams(location.search).get('frame'),
+  )
   const [ready, setReady] = useState(false)
   const [revision, refresh] = useState(0)
   const [visit, setVisit] = useState(null)
@@ -704,6 +757,34 @@ function App() {
           })
         if (page.length < 500) break
       }
+      if (shared) {
+        const target = rows.find((row) => row.id === shared && row.photoCount)
+        const photo = new URLSearchParams(location.search).get('photo')
+        if (target && photo && photo !== shared) {
+          const detail = await api('exhibit/' + shared)
+          if (cancelled) return
+          const index =
+            detail.photos?.findIndex((entry) => entry.id === photo) ?? -1
+          if (index >= 0) {
+            const selected = detail.photos[index]
+            Object.assign(target, detail, {
+              photoCount: undefined,
+              startPhoto: index,
+              preview: selected.preview,
+              url: original(selected),
+            })
+          } else
+            notify(
+              'That photo is unavailable. Showing the first photo instead.',
+            )
+        }
+        if (target) setVisit({ id: shared })
+        else {
+          clearSharedLink()
+          notify('This photo is no longer available.')
+        }
+        setShared(null)
+      }
       setReady(true)
       setItems((prev) => [
         ...new Map(
@@ -718,9 +799,16 @@ function App() {
     const timer = setTimeout(
       () =>
         load().catch(() => {
-          if (!cancelled) notify('Could not refresh stories. Please try again.')
+          if (!cancelled) {
+            setShared(null)
+            notify(
+              shared
+                ? 'Could not open this photo. Reload to retry.'
+                : 'Could not refresh stories. Please try again.',
+            )
+          }
         }),
-      revision === 0 ? 450 : 0,
+      !shared && revision === 0 ? 450 : 0,
     )
     return () => {
       cancelled = true
@@ -728,10 +816,17 @@ function App() {
     }
   }, [revision])
   function leave(reason) {
+    clearSharedLink()
     document.exitPointerLock?.()
     setVisit(null)
     if (reason === 'replaced') notify('The museum is open in another tab.')
   }
+  if (shared)
+    return (
+      <div className="loading" role="status">
+        Finding your frame…
+      </div>
+    )
   return (
     <div className={visit ? 'inside' : ''}>
       <header>
@@ -786,6 +881,7 @@ function App() {
           value={modal}
           close={() => setModal(null)}
           onPublish={(item) => {
+            clearSharedLink()
             rememberUpload(item.id)
             setItems((prev) => [item, ...prev])
             setVisit({ id: item.id })
